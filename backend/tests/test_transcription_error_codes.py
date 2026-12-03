@@ -3,6 +3,7 @@
 The message is English and API clients may rely on it, so it stays as it is;
 the web interface translates the known codes instead.
 """
+
 import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -21,9 +22,11 @@ def _backend():
     backend.submit.return_value = "asr-job-123"
     backend.get_status.return_value = TranscriptionStatus(id="asr-job-123", status="completed")
     backend.get_result.return_value = TranscriptionResult(
-        id="asr-job-123", status="completed",
+        id="asr-job-123",
+        status="completed",
         utterances=[Utterance(start=0, end=1000, text="Hello", speaker=None)],
-        text="Hello", language="en",
+        text="Hello",
+        language="en",
     )
     return backend
 
@@ -33,8 +36,10 @@ async def _run(backend):
         await db.execute("INSERT INTO transcriptions (id, status) VALUES ('txn-1', 'pending')")
         await db.commit()
     req = TranscriptionSettingsModel(file_id="file-1", language="en", model="base")
-    with patch("app.routers.transcription.get_asr_backend", return_value=backend), \
-         patch("app.services.llm.get_llm_provider", return_value=None):
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=backend),
+        patch("app.services.llm.get_llm_provider", return_value=None),
+    ):
         await _run_transcription("txn-1", "/nonexistent/audio.mp3", req, submitted_at=0.0)
     async with get_db() as db:
         cursor = await db.execute("SELECT status, error_message, error_code FROM transcriptions WHERE id = 'txn-1'")
@@ -79,7 +84,9 @@ async def test_http_error_from_the_server_stores_asr_unreachable():
     backend = _backend()
     request = httpx.Request("GET", "http://asr/v1/transcript/asr-job-123")
     backend.get_status.side_effect = httpx.HTTPStatusError(
-        "Server error '502 Bad Gateway'", request=request, response=httpx.Response(502, request=request),
+        "Server error '502 Bad Gateway'",
+        request=request,
+        response=httpx.Response(502, request=request),
     )
 
     row = await _run(backend)

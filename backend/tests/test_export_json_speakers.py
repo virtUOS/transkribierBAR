@@ -1,4 +1,5 @@
 """The JSON export must use renamed speakers like txt, srt and vtt do."""
+
 import json
 
 import pytest
@@ -16,12 +17,15 @@ async def test_json_export_applies_speaker_mapping():
         upload = await client.post("/api/upload", files={"file": ("t.mp3", b"x", "audio/mpeg")})
         file_id = upload.json()["id"]
         from app.database import get_db
+
         async with get_db() as db:
             row = await (await db.execute("SELECT user_id FROM files WHERE id = ?", (file_id,))).fetchone()
-            utterances = json.dumps([
-                {"start": 0, "end": 1000, "text": "one", "speaker": "SPEAKER_00"},
-                {"start": 1000, "end": 2000, "text": "two", "speaker": "SPEAKER_01"},
-            ])
+            utterances = json.dumps(
+                [
+                    {"start": 0, "end": 1000, "text": "one", "speaker": "SPEAKER_00"},
+                    {"start": 1000, "end": 2000, "text": "two", "speaker": "SPEAKER_01"},
+                ]
+            )
             await db.execute(
                 """INSERT INTO transcriptions
                    (id, user_id, file_id, asr_backend, status, language, result_json)

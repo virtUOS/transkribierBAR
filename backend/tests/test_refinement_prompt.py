@@ -38,8 +38,7 @@ def test_build_refinement_user_prompt():
 
 def test_chunk_utterances_for_refinement():
     utterances = [
-        {"start": i * 1000, "end": (i + 1) * 1000, "speaker": "S1", "text": f"Utterance {i}"}
-        for i in range(10)
+        {"start": i * 1000, "end": (i + 1) * 1000, "speaker": "S1", "text": f"Utterance {i}"} for i in range(10)
     ]
     chunks = chunk_utterances_for_refinement(utterances, max_utterances=3)
     assert len(chunks) == 4  # 3+3+3+1
@@ -64,20 +63,16 @@ def test_refinement_prompt_defaults_to_leaving_utterances_alone():
 
 
 def test_refinement_prompt_protects_german_discourse_particles():
-    """"also" and "quasi" are meaning-bearing German words, not filler.
+    """ "also" and "quasi" are meaning-bearing German words, not filler.
 
     They were previously listed as filler words to remove, alongside genuine
     hesitation sounds. "also" is also an ordinary English word, so an unqualified
     instruction to strip it invites the model to delete meaning.
     """
     prompt = build_refinement_system_prompt()
-    protect_line = next(
-        line for line in prompt.splitlines() if "not noise" in line
-    )
+    protect_line = next(line for line in prompt.splitlines() if "not noise" in line)
     for word in ("also", "quasi", "sozusagen", "eigentlich"):
-        assert f'"{word}"' in protect_line, (
-            f"{word} must be listed as protected, not as a word to strip"
-        )
+        assert f'"{word}"' in protect_line, f"{word} must be listed as protected, not as a word to strip"
     assert "remove one only where it is unmistakably a hesitation" in protect_line
 
 

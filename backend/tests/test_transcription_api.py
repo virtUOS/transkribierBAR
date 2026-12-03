@@ -8,17 +8,21 @@ import app.routers.transcription as transcription_module
 from app.main import app
 from app.models import TranscriptionStatus, TranscriptionResult, Utterance
 
+
 @pytest.fixture
 def mock_asr():
     mock = AsyncMock()
     mock.submit.return_value = "asr-job-123"
     mock.get_status.return_value = TranscriptionStatus(id="asr-job-123", status="completed")
     mock.get_result.return_value = TranscriptionResult(
-        id="asr-job-123", status="completed",
+        id="asr-job-123",
+        status="completed",
         utterances=[Utterance(start=0, end=1000, text="Hello", speaker="Speaker 1")],
-        text="Hello", language="en",
+        text="Hello",
+        language="en",
     )
     return mock
+
 
 @pytest.mark.asyncio
 async def test_transcribe_creates_job(mock_asr):
@@ -31,13 +35,19 @@ async def test_transcribe_creates_job(mock_asr):
         file_id = upload_resp.json()["id"]
 
         with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr):
-            resp = await client.post("/api/transcribe", json={
-                "file_id": file_id, "language": "en", "model": "base",
-            })
+            resp = await client.post(
+                "/api/transcribe",
+                json={
+                    "file_id": file_id,
+                    "language": "en",
+                    "model": "base",
+                },
+            )
 
     assert resp.status_code == 200
     assert "id" in resp.json()
     assert resp.json()["status"] == "pending"
+
 
 @pytest.mark.asyncio
 async def test_get_transcriptions_list(mock_asr):
@@ -51,9 +61,14 @@ async def test_get_transcriptions_list(mock_asr):
         file_id = upload_resp.json()["id"]
 
         with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr):
-            await client.post("/api/transcribe", json={
-                "file_id": file_id, "language": "en", "model": "base",
-            })
+            await client.post(
+                "/api/transcribe",
+                json={
+                    "file_id": file_id,
+                    "language": "en",
+                    "model": "base",
+                },
+            )
 
         resp = await client.get("/api/transcriptions")
     assert resp.status_code == 200
@@ -64,6 +79,7 @@ async def test_get_transcriptions_list(mock_asr):
     assert "expires_at" in item
     assert "archived" in item
     assert item["archived"] is False
+
 
 @pytest.mark.asyncio
 async def test_archive_transcription(mock_asr):
@@ -76,9 +92,14 @@ async def test_archive_transcription(mock_asr):
         file_id = upload_resp.json()["id"]
 
         with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr):
-            transcribe_resp = await client.post("/api/transcribe", json={
-                "file_id": file_id, "language": "en", "model": "base",
-            })
+            transcribe_resp = await client.post(
+                "/api/transcribe",
+                json={
+                    "file_id": file_id,
+                    "language": "en",
+                    "model": "base",
+                },
+            )
         transcription_id = transcribe_resp.json()["id"]
 
         resp = await client.post(f"/api/transcription/{transcription_id}/archive")
@@ -92,12 +113,14 @@ async def test_archive_transcription(mock_asr):
         archived_item = next(i for i in items if i["id"] == transcription_id)
         assert archived_item["archived"] is True
 
+
 @pytest.mark.asyncio
 async def test_archive_nonexistent_transcription():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         resp = await client.post("/api/transcription/nonexistent-id/archive")
     assert resp.status_code == 404
+
 
 @pytest.mark.asyncio
 async def test_deleted_during_processing_skips_title(mock_asr):
@@ -127,8 +150,10 @@ async def test_deleted_during_processing_skips_title(mock_asr):
     provider.generate_title = AsyncMock(return_value="A title")
     req = TranscriptionSettingsModel(file_id="file-1", language="en", model="base")
 
-    with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr), \
-         patch("app.services.llm.get_llm_provider", return_value=provider):
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=mock_asr),
+        patch("app.services.llm.get_llm_provider", return_value=provider),
+    ):
         await _run_transcription("txn-del", "/nonexistent/audio.mp3", req, submitted_at=0.0)
 
     provider.generate_title.assert_not_awaited()
@@ -153,8 +178,10 @@ async def test_completion_stores_the_asr_result_as_the_original(mock_asr):
         await db.commit()
     req = TranscriptionSettingsModel(file_id="file-1", language="en", model="base")
 
-    with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr), \
-         patch("app.services.llm.get_llm_provider", return_value=None):
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=mock_asr),
+        patch("app.services.llm.get_llm_provider", return_value=None),
+    ):
         await _run_transcription("txn-orig", "/nonexistent/audio.mp3", req, submitted_at=0.0)
 
     async with get_db() as db:
@@ -177,8 +204,11 @@ async def test_completion_stores_the_detected_language(mock_asr):
     from app.routers.transcription import _run_transcription
 
     mock_asr.get_result.return_value = TranscriptionResult(
-        id="asr-job-123", status="completed",
-        utterances=[Utterance(start=0, end=1000, text="Hello")], text="Hello", language="yo",
+        id="asr-job-123",
+        status="completed",
+        utterances=[Utterance(start=0, end=1000, text="Hello")],
+        text="Hello",
+        language="yo",
     )
     async with get_db() as db:
         await db.execute(
@@ -188,13 +218,16 @@ async def test_completion_stores_the_detected_language(mock_asr):
         await db.commit()
     req = TranscriptionSettingsModel(file_id="file-1", language=None, model="large-v3")
 
-    with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr), \
-         patch("app.services.llm.get_llm_provider", return_value=None):
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=mock_asr),
+        patch("app.services.llm.get_llm_provider", return_value=None),
+    ):
         await _run_transcription("txn-detected", "/nonexistent/audio.mp3", req, submitted_at=0.0)
 
     async with get_db() as db:
         cursor = await db.execute(
-            "SELECT language, detected_language FROM transcriptions WHERE id = ?", ("txn-detected",),
+            "SELECT language, detected_language FROM transcriptions WHERE id = ?",
+            ("txn-detected",),
         )
         row = await cursor.fetchone()
     assert row["language"] is None
@@ -203,6 +236,7 @@ async def test_completion_stores_the_detected_language(mock_asr):
 
 async def _insert_file(file_path, mp3_path):
     from app.database import get_db
+
     async with get_db() as db:
         await db.execute("INSERT OR IGNORE INTO users (id, email) VALUES ('dev-user', 'dev@localhost')")
         await db.execute(
@@ -215,6 +249,7 @@ async def _insert_file(file_path, mp3_path):
 
 async def _stored_mp3_path():
     from app.database import get_db
+
     async with get_db() as db:
         cursor = await db.execute("SELECT mp3_path FROM files WHERE id = 'legacy'")
         return (await cursor.fetchone())["mp3_path"]
@@ -230,18 +265,34 @@ async def test_transcribe_cleans_an_mp3_uploaded_before_the_asr_copy_was(mock_as
     monkeypatch.setattr("app.routers.transcription.ensure_clean_asr_copy", ensure_clean_asr_copy)
     upload = tmp_path / "legacy.mp3"
     _ffmpeg(
-        "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "libmp3lame",
-        "-id3v2_version", "3", "-metadata", "title=SECRET-TITLE", str(upload),
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=1",
+        "-c:a",
+        "libmp3lame",
+        "-id3v2_version",
+        "3",
+        "-metadata",
+        "title=SECRET-TITLE",
+        str(upload),
     )
     await _insert_file(str(upload), str(upload))
 
     transport = ASGITransport(app=app)
-    with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr), \
-         patch("app.services.llm.get_llm_provider", return_value=None):
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=mock_asr),
+        patch("app.services.llm.get_llm_provider", return_value=None),
+    ):
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post("/api/transcribe", json={
-                "file_id": "legacy", "language": "en", "model": "base",
-            })
+            resp = await client.post(
+                "/api/transcribe",
+                json={
+                    "file_id": "legacy",
+                    "language": "en",
+                    "model": "base",
+                },
+            )
         for _ in range(500):
             if mock_asr.cleanup.await_count:
                 break
@@ -268,9 +319,14 @@ async def test_transcribe_422_when_the_asr_copy_cannot_be_prepared(mock_asr, mon
     transport = ASGITransport(app=app)
     with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr):
         async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post("/api/transcribe", json={
-                "file_id": "legacy", "language": "en", "model": "base",
-            })
+            resp = await client.post(
+                "/api/transcribe",
+                json={
+                    "file_id": "legacy",
+                    "language": "en",
+                    "model": "base",
+                },
+            )
 
     assert resp.status_code == 422
     assert resp.json()["detail"] == "Could not prepare the audio for transcription."
@@ -294,11 +350,21 @@ _UTTS = [
 ]
 
 
-async def _seed(txn_id, *, status="completed", user_id=OWNER, file_id=None,
-                file_path=None, mp3_path=None, utterances=_UTTS, asr_job_id=None,
-                error_message=None):
+async def _seed(
+    txn_id,
+    *,
+    status="completed",
+    user_id=OWNER,
+    file_id=None,
+    file_path=None,
+    mp3_path=None,
+    utterances=_UTTS,
+    asr_job_id=None,
+    error_message=None,
+):
     """Insert a user, a file and a transcription row; return the file id."""
     from app.database import get_db
+
     file_id = file_id or f"file-{txn_id}"
     async with get_db() as db:
         await db.execute("INSERT OR IGNORE INTO users (id, email) VALUES (?, ?)", (user_id, f"{user_id}@x"))
@@ -310,8 +376,15 @@ async def _seed(txn_id, *, status="completed", user_id=OWNER, file_id=None,
         await db.execute(
             "INSERT INTO transcriptions (id, user_id, file_id, asr_backend, asr_job_id, status, language, result_json, error_message) "
             "VALUES (?, ?, ?, 'murmurai', ?, ?, 'en', ?, ?)",
-            (txn_id, user_id, file_id, asr_job_id, status,
-             json.dumps(utterances) if status == "completed" else None, error_message),
+            (
+                txn_id,
+                user_id,
+                file_id,
+                asr_job_id,
+                status,
+                json.dumps(utterances) if status == "completed" else None,
+                error_message,
+            ),
         )
         await db.commit()
     return file_id
@@ -319,6 +392,7 @@ async def _seed(txn_id, *, status="completed", user_id=OWNER, file_id=None,
 
 async def _row(txn_id):
     from app.database import get_db
+
     async with get_db() as db:
         cursor = await db.execute("SELECT * FROM transcriptions WHERE id = ?", (txn_id,))
         return await cursor.fetchone()
@@ -389,6 +463,7 @@ async def test_get_transcription_returns_utterances_text_and_mappings():
 @pytest.mark.asyncio
 async def test_get_transcription_returns_the_detected_language():
     from app.database import get_db
+
     await _seed("t-get-detected")
     async with get_db() as db:
         await db.execute(
@@ -498,7 +573,9 @@ async def test_update_transcription_refuses_foreign_or_unfinished():
 async def test_speaker_mappings_are_replaced_not_merged():
     await _seed("t-speakers")
     async with _client() as client:
-        await client.put("/api/transcription/t-speakers/speakers", json={"mappings": {"SPEAKER_00": "A", "SPEAKER_01": "B"}})
+        await client.put(
+            "/api/transcription/t-speakers/speakers", json={"mappings": {"SPEAKER_00": "A", "SPEAKER_01": "B"}}
+        )
         await client.put("/api/transcription/t-speakers/speakers", json={"mappings": {"SPEAKER_01": "Bee"}})
         resp = await client.get("/api/transcription/t-speakers")
     assert resp.json()["speaker_mappings"] == {"SPEAKER_01": "Bee"}
@@ -508,8 +585,11 @@ async def test_speaker_mappings_are_replaced_not_merged():
 async def test_speaker_mappings_refuse_foreign_transcription():
     await _seed("t-speakers-foreign")
     async with _client() as client:
-        resp = await client.put("/api/transcription/t-speakers-foreign/speakers",
-                                json={"mappings": {"SPEAKER_00": "pwned"}}, headers=INTRUDER)
+        resp = await client.put(
+            "/api/transcription/t-speakers-foreign/speakers",
+            json={"mappings": {"SPEAKER_00": "pwned"}},
+            headers=INTRUDER,
+        )
         assert resp.status_code == 404
         own = await client.get("/api/transcription/t-speakers-foreign")
     assert own.json()["speaker_mappings"] == {}
@@ -520,7 +600,9 @@ async def test_update_title_and_scoping():
     await _seed("t-title")
     async with _client() as client:
         assert (await client.patch("/api/transcription/t-title/title", json={"title": "Mine"})).status_code == 200
-        assert (await client.patch("/api/transcription/t-title/title", json={"title": "Theirs"}, headers=INTRUDER)).status_code == 404
+        assert (
+            await client.patch("/api/transcription/t-title/title", json={"title": "Theirs"}, headers=INTRUDER)
+        ).status_code == 404
         assert (await client.patch("/api/transcription/t-title/title", json={})).status_code == 422
         items = (await client.get("/api/transcriptions")).json()
     assert next(i for i in items if i["id"] == "t-title")["title"] == "Mine"
@@ -544,6 +626,7 @@ async def test_archive_refuses_foreign_transcription():
         resp = await client.post("/api/transcription/t-archive-foreign/archive", headers=INTRUDER)
     assert resp.status_code == 404
     from app.database import get_db
+
     async with get_db() as db:
         row = await (await db.execute("SELECT is_archived FROM files WHERE id = 'file-t-archive-foreign'")).fetchone()
     assert row["is_archived"] == 0
@@ -552,6 +635,7 @@ async def test_archive_refuses_foreign_transcription():
 @pytest.mark.asyncio
 async def test_delete_removes_rows_files_and_remote_copy(tmp_path, mock_asr):
     from app.database import get_db
+
     upload, mp3 = tmp_path / "u.wav", tmp_path / "u.mp3"
     upload.write_bytes(b"x")
     mp3.write_bytes(b"y")
@@ -575,15 +659,18 @@ async def test_delete_removes_rows_files_and_remote_copy(tmp_path, mock_asr):
     mock_asr.cleanup.assert_awaited_once_with("remote-1")
     assert not upload.exists() and not mp3.exists()
     async with get_db() as db:
-        for sql in ("SELECT 1 FROM files WHERE id = 'file-t-del'",
-                    "SELECT 1 FROM analyses WHERE transcription_id = 't-del'",
-                    "SELECT 1 FROM speaker_mappings WHERE transcription_id = 't-del'"):
+        for sql in (
+            "SELECT 1 FROM files WHERE id = 'file-t-del'",
+            "SELECT 1 FROM analyses WHERE transcription_id = 't-del'",
+            "SELECT 1 FROM speaker_mappings WHERE transcription_id = 't-del'",
+        ):
             assert await (await db.execute(sql)).fetchone() is None
 
 
 @pytest.mark.asyncio
 async def test_delete_keeps_a_file_another_transcription_still_uses(tmp_path, mock_asr):
     from app.database import get_db
+
     upload = tmp_path / "shared.mp3"
     upload.write_bytes(b"x")
     file_id = await _seed("t-shared-1", file_path=str(upload), mp3_path=str(upload))
@@ -631,15 +718,18 @@ async def _run(txn_id, mock_asr, provider=None, duration=10.0):
         return duration
 
     req = TranscriptionSettingsModel(file_id=f"file-{txn_id}", language="en", model="base")
-    with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr), \
-         patch("app.routers.transcription.get_media_duration", _duration), \
-         patch("app.services.llm.get_llm_provider", return_value=provider):
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=mock_asr),
+        patch("app.routers.transcription.get_media_duration", _duration),
+        patch("app.services.llm.get_llm_provider", return_value=provider),
+    ):
         await transcription_module._run_transcription(txn_id, "/x/audio.mp3", req, submitted_at=0.0)
 
 
 @pytest.mark.asyncio
 async def test_run_moves_pending_to_completed_and_stores_title(mock_asr):
     from unittest.mock import MagicMock
+
     await _seed("t-run-ok", status="pending")
     seen = []
 
@@ -657,9 +747,7 @@ async def test_run_moves_pending_to_completed_and_stores_title(mock_asr):
     assert row["status"] == "completed"
     assert row["asr_job_id"] == "asr-job-123"
     assert row["completed_at"] is not None
-    assert json.loads(row["result_json"]) == [
-        {"start": 0, "end": 1000, "text": "Hello", "speaker": "Speaker 1"}
-    ]
+    assert json.loads(row["result_json"]) == [{"start": 0, "end": 1000, "text": "Hello", "speaker": "Speaker 1"}]
     assert row["title"] == "Greetings"
     provider.generate_title.assert_awaited_once_with("Hello")
     mock_asr.cleanup.assert_awaited_once_with("asr-job-123")
@@ -668,6 +756,7 @@ async def test_run_moves_pending_to_completed_and_stores_title(mock_asr):
 @pytest.mark.asyncio
 async def test_run_title_failure_still_completes(mock_asr):
     from unittest.mock import MagicMock
+
     await _seed("t-run-title-fail", status="pending")
     provider = MagicMock()
     provider.generate_title = AsyncMock(side_effect=RuntimeError("llm down"))
@@ -716,6 +805,7 @@ async def test_run_times_out_a_job_stuck_in_processing(mock_asr, monkeypatch):
 @pytest.mark.asyncio
 async def test_run_failure_after_delete_does_not_recreate_row(mock_asr):
     from app.database import get_db
+
     await _seed("t-run-del-fail", status="pending")
 
     async def _delete_then_fail(*_a, **_k):
@@ -732,6 +822,7 @@ async def test_run_failure_after_delete_does_not_recreate_row(mock_asr):
 
 # --- WebSocket status -------------------------------------------------------
 
+
 def _ws_seed(tmp_path, *rows):
     """Init a DB without running the app lifespan; rows are _seed kwargs."""
     from app.database import init_db
@@ -746,6 +837,7 @@ def _ws_seed(tmp_path, *rows):
 
 def test_ws_reports_completed_and_closes(tmp_path):
     from starlette.testclient import TestClient
+
     _ws_seed(tmp_path, ("t-ws-done", {}))
     client = TestClient(app)
     with client.websocket_connect("/api/ws/status/t-ws-done", headers={"X-Auth-Request-User": OWNER}) as ws:
@@ -754,6 +846,7 @@ def test_ws_reports_completed_and_closes(tmp_path):
 
 def test_ws_includes_error_for_failed_jobs(tmp_path):
     from starlette.testclient import TestClient
+
     _ws_seed(tmp_path, ("t-ws-failed", {"status": "failed", "error_message": "nope"}))
     client = TestClient(app)
     with client.websocket_connect("/api/ws/status/t-ws-failed", headers={"X-Auth-Request-User": OWNER}) as ws:
@@ -763,6 +856,7 @@ def test_ws_includes_error_for_failed_jobs(tmp_path):
 def test_ws_refuses_other_users_transcription(tmp_path):
     from starlette.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
+
     _ws_seed(tmp_path, ("t-ws-foreign", {}))
     client = TestClient(app)
     with pytest.raises(WebSocketDisconnect) as exc:
@@ -781,6 +875,7 @@ def test_ws_refusal_closes_after_releasing_the_db_connection(tmp_path):
     from starlette.testclient import TestClient
     from starlette.websockets import WebSocket, WebSocketDisconnect
     import app.routers.transcription as transcription_module
+
     _ws_seed(tmp_path, ("t-ws-foreign", {}))
     open_connections = 0
     open_at_close: list[int] = []
@@ -803,8 +898,10 @@ def test_ws_refusal_closes_after_releasing_the_db_connection(tmp_path):
         await real_close(self, *args, **kwargs)
 
     client = TestClient(app)
-    with patch.object(transcription_module, "get_db", counting_get_db), \
-         patch.object(WebSocket, "close", recording_close):
+    with (
+        patch.object(transcription_module, "get_db", counting_get_db),
+        patch.object(WebSocket, "close", recording_close),
+    ):
         with pytest.raises(WebSocketDisconnect) as exc:
             with client.websocket_connect("/api/ws/status/t-ws-foreign", headers=INTRUDER) as ws:
                 ws.receive_json()
@@ -816,6 +913,7 @@ def test_ws_refusal_closes_after_releasing_the_db_connection(tmp_path):
 def test_ws_requires_authentication(tmp_path):
     from starlette.testclient import TestClient
     from starlette.websockets import WebSocketDisconnect
+
     _ws_seed(tmp_path, ("t-ws-anon", {}))
     client = TestClient(app)
     with pytest.raises(WebSocketDisconnect) as exc:
@@ -828,6 +926,7 @@ def test_ws_requires_authentication(tmp_path):
 async def test_transcribe_passes_timeout_and_request_id_to_backend(mock_asr, monkeypatch):
     # The router's own reference: importlib.reload in other tests replaces config.settings.
     from app.routers.transcription import settings
+
     monkeypatch.setattr(settings, "ASR_JOB_TIMEOUT_MIN", 1234)
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -851,6 +950,7 @@ async def test_delete_cancels_the_running_asr_request(mock_asr):
     from app.config import settings
     from app.metrics import active_transcriptions
     from app.services.asr import base as asr_base
+
     submitted = asyncio.Event()
 
     async def _submit(file_path, ts):
@@ -862,7 +962,9 @@ async def test_delete_cancels_the_running_asr_request(mock_asr):
     with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr):
         async with _client() as client:
             upload = await client.post("/api/upload", files={"file": ("test.mp3", b"fake", "audio/mpeg")})
-            resp = await client.post("/api/transcribe", json={"file_id": upload.json()["id"], "language": "en", "model": "base"})
+            resp = await client.post(
+                "/api/transcribe", json={"file_id": upload.json()["id"], "language": "en", "model": "base"}
+            )
             txn_id = resp.json()["id"]
             await asyncio.wait_for(submitted.wait(), timeout=2)
             task = transcription_module._running_transcriptions[txn_id]
@@ -884,6 +986,7 @@ async def test_delete_cancels_the_running_asr_request(mock_asr):
 async def test_delete_cancels_a_queued_transcription(mock_asr, monkeypatch):
     """A delete while the task still waits for the ASR semaphore cancels it before it submits."""
     from app.services.asr import base as asr_base
+
     blocker = asyncio.Semaphore(1)
     await blocker.acquire()  # every job queues behind this
     monkeypatch.setattr(asr_base, "asr_semaphore", blocker)
@@ -892,7 +995,9 @@ async def test_delete_cancels_a_queued_transcription(mock_asr, monkeypatch):
     with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr):
         async with _client() as client:
             upload = await client.post("/api/upload", files={"file": ("test.mp3", b"fake", "audio/mpeg")})
-            resp = await client.post("/api/transcribe", json={"file_id": upload.json()["id"], "language": "en", "model": "base"})
+            resp = await client.post(
+                "/api/transcribe", json={"file_id": upload.json()["id"], "language": "en", "model": "base"}
+            )
             txn_id = resp.json()["id"]
             for _ in range(100):  # a non-empty waiter list means the task waits for a permit
                 if blocker._waiters:
@@ -914,11 +1019,15 @@ async def test_delete_cancels_a_queued_transcription(mock_asr, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_running_registry_drops_finished_tasks(mock_asr):
-    with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr), \
-         patch("app.services.llm.get_llm_provider", return_value=None):
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=mock_asr),
+        patch("app.services.llm.get_llm_provider", return_value=None),
+    ):
         async with _client() as client:
             upload = await client.post("/api/upload", files={"file": ("test.mp3", b"fake", "audio/mpeg")})
-            resp = await client.post("/api/transcribe", json={"file_id": upload.json()["id"], "language": "en", "model": "base"})
+            resp = await client.post(
+                "/api/transcribe", json={"file_id": upload.json()["id"], "language": "en", "model": "base"}
+            )
             txn_id = resp.json()["id"]
             task = transcription_module._running_transcriptions[txn_id]
             await asyncio.wait_for(task, timeout=5)
@@ -929,6 +1038,7 @@ async def test_running_registry_drops_finished_tasks(mock_asr):
 @pytest.mark.asyncio
 async def test_delete_during_the_duration_probe_keeps_the_gauge_balanced(mock_asr):
     from app.metrics import active_transcriptions
+
     probing = asyncio.Event()
 
     async def _probe(file_path):
@@ -936,11 +1046,15 @@ async def test_delete_during_the_duration_probe_keeps_the_gauge_balanced(mock_as
         await asyncio.Event().wait()  # never returns on its own
 
     active_before = active_transcriptions._value.get()
-    with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr), \
-         patch("app.routers.transcription.get_media_duration", _probe):
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=mock_asr),
+        patch("app.routers.transcription.get_media_duration", _probe),
+    ):
         async with _client() as client:
             upload = await client.post("/api/upload", files={"file": ("test.mp3", b"fake", "audio/mpeg")})
-            resp = await client.post("/api/transcribe", json={"file_id": upload.json()["id"], "language": "en", "model": "base"})
+            resp = await client.post(
+                "/api/transcribe", json={"file_id": upload.json()["id"], "language": "en", "model": "base"}
+            )
             txn_id = resp.json()["id"]
             await asyncio.wait_for(probing.wait(), timeout=2)
             task = transcription_module._running_transcriptions[txn_id]
@@ -967,7 +1081,9 @@ async def test_delete_cancels_a_job_while_polling(mock_asr):
     with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr):
         async with _client() as client:
             upload = await client.post("/api/upload", files={"file": ("test.mp3", b"fake", "audio/mpeg")})
-            resp = await client.post("/api/transcribe", json={"file_id": upload.json()["id"], "language": "en", "model": "base"})
+            resp = await client.post(
+                "/api/transcribe", json={"file_id": upload.json()["id"], "language": "en", "model": "base"}
+            )
             txn_id = resp.json()["id"]
             await asyncio.wait_for(polling.wait(), timeout=2)
             task = transcription_module._running_transcriptions[txn_id]

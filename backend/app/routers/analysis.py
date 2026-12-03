@@ -94,8 +94,17 @@ async def generate_analysis(
                                       custom_prompt, language, llm_provider, llm_model,
                                       source, source_hash)
                VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)""",
-            (analysis_id, transcription_id, template_name, custom_prompt, request_language,
-             settings.LLM_PROVIDER, settings.LLM_MODEL, chosen_source, source_hash),
+            (
+                analysis_id,
+                transcription_id,
+                template_name,
+                custom_prompt,
+                request_language,
+                settings.LLM_PROVIDER,
+                settings.LLM_MODEL,
+                chosen_source,
+                source_hash,
+            ),
         )
         await db.commit()
 
@@ -124,14 +133,20 @@ async def generate_analysis(
                     chapter_hints=chapter_hints,
                     agenda=agenda,
                 )
-                result_data = await _generate_with_chunking(provider, transcript, system_prompt, schema, analysis_language)
+                result_data = await _generate_with_chunking(
+                    provider, transcript, system_prompt, schema, analysis_language
+                )
                 result_data["template"] = template_name
                 result_data["custom_prompt"] = custom_prompt
                 result_data["language"] = analysis_language
     except Exception as e:
         logging.error(
             "Analysis %s failed for transcription %s (template=%s): %s: %s",
-            analysis_id, transcription_id, template_name, type(e).__name__, e,
+            analysis_id,
+            transcription_id,
+            template_name,
+            type(e).__name__,
+            e,
         )
         logging.error("Traceback: %s", traceback.format_exc())
         # Remove placeholder on failure so user can retry
@@ -145,7 +160,7 @@ async def generate_analysis(
             raise HTTPException(
                 status_code=422,
                 detail="The analysis reached the language model's output limit before it was complete. "
-                       "Try a more focused prompt.",
+                "Try a more focused prompt.",
             ) from e
         if isinstance(e, MalformedReply):
             # The model's replies were unusable on every attempt; each is a
@@ -160,7 +175,15 @@ async def generate_analysis(
         await db.execute(
             """UPDATE analyses SET analysis_json = ?, template = ?, custom_prompt = ?, language = ?, llm_provider = ?, llm_model = ?
                WHERE id = ?""",
-            (json.dumps(result_data), template_name, custom_prompt, request_language, settings.LLM_PROVIDER, settings.LLM_MODEL, analysis_id),
+            (
+                json.dumps(result_data),
+                template_name,
+                custom_prompt,
+                request_language,
+                settings.LLM_PROVIDER,
+                settings.LLM_MODEL,
+                analysis_id,
+            ),
         )
         await db.commit()
 
@@ -174,7 +197,9 @@ async def generate_analysis(
     return result_data
 
 
-async def _generate_with_chunking(provider, transcript: str, system_prompt: str, schema: dict, language: str | None) -> dict:
+async def _generate_with_chunking(
+    provider, transcript: str, system_prompt: str, schema: dict, language: str | None
+) -> dict:
     """Generate analysis using the LLM, with chunking for long transcripts."""
     from app.services.llm.prompt import _language_name
 
@@ -190,7 +215,11 @@ async def _generate_with_chunking(provider, transcript: str, system_prompt: str,
         chunk_results.append(json.dumps(result))
 
     # Consolidate
-    language_instruction = f"Respond in {_language_name(language)}. " if language else "Respond in the same language as the content above. "
+    language_instruction = (
+        f"Respond in {_language_name(language)}. "
+        if language
+        else "Respond in the same language as the content above. "
+    )
     consolidation_prompt = f"""You were given a long transcript split into chunks. Here are the analysis results of each chunk:
 
 {chr(10).join(chunk_results)}
@@ -270,14 +299,9 @@ async def get_analysis(
 
     source = row["source"] or "original"
     cached_hash = row["source_hash"]
-    current_source_json = (
-        txn_row["refined_utterances_json"] if source == "refined" else txn_row["result_json"]
-    )
+    current_source_json = txn_row["refined_utterances_json"] if source == "refined" else txn_row["result_json"]
     source_available = bool(current_source_json) and current_source_json != ""
-    current_hash = (
-        hash_utterance_texts(json.loads(current_source_json))
-        if source_available else None
-    )
+    current_hash = hash_utterance_texts(json.loads(current_source_json)) if source_available else None
     hash_stale = bool(cached_hash) and current_hash is not None and current_hash != cached_hash
     stale = hash_stale or not source_available
 

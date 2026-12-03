@@ -193,6 +193,7 @@ class RefineRequest(BaseModel):
 
 class LLMRefinementResponse(BaseModel):
     """Raw response from LLM provider — no provider/model metadata."""
+
     utterances: list[Utterance]
     changes_summary: str
     # Half-open, 0-based utterance index ranges whose chunk failed every
@@ -202,6 +203,7 @@ class LLMRefinementResponse(BaseModel):
 
 class RefinementMetadata(BaseModel):
     """Assembled by the router after the LLM call."""
+
     changed_indices: list[int]
     changes_summary: str
     context: str | None = None
@@ -221,6 +223,7 @@ class RefinementMetadata(BaseModel):
 
 class RefinementResult(BaseModel):
     """Full response returned to the frontend."""
+
     utterances: list[Utterance]
     metadata: RefinementMetadata
     # True when the original's texts no longer match metadata.source_hash:
@@ -285,6 +288,7 @@ class ConfigResponse(BaseModel):
 
 # --- Invitations ---
 
+
 class InvitationCreate(BaseModel):
     email: str
 
@@ -312,6 +316,7 @@ class InvitationAcceptResponse(BaseModel):
 
 
 # --- Presets ---
+
 
 class TranscriptionPresetCreate(BaseModel):
     name: str
@@ -379,11 +384,10 @@ class BundleExpandedResponse(BundleResponse):
 
 # --- API Tokens ---
 
+
 class TokenCreateRequest(BaseModel):
     name: str
-    expires_in_days: int = Field(
-        default_factory=lambda: settings.API_TOKEN_DEFAULT_EXPIRY_DAYS, ge=1, le=365
-    )
+    expires_in_days: int = Field(default_factory=lambda: settings.API_TOKEN_DEFAULT_EXPIRY_DAYS, ge=1, le=365)
 
     @field_validator("name")
     @classmethod

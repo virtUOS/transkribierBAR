@@ -41,9 +41,7 @@ def test_agenda_template_with_empty_agenda_text():
 
 
 def test_agenda_template_with_agenda_text_includes_it():
-    prompt, _ = build_analysis_system_prompt(
-        template_name="agenda", agenda="1. Budget\n2. Hiring"
-    )
+    prompt, _ = build_analysis_system_prompt(template_name="agenda", agenda="1. Budget\n2. Hiring")
     assert "1. Budget" in prompt
     assert "{agenda}" not in prompt
 
@@ -59,7 +57,11 @@ def test_unknown_template_falls_back_to_summary():
 
 def test_summary_prompt_lists_chapter_hints_in_order():
     prompt = build_system_prompt(
-        [ChapterHint(title="Intro"), ChapterHint(description="Questions"), ChapterHint(title="End", description="Wrap-up")],
+        [
+            ChapterHint(title="Intro"),
+            ChapterHint(description="Questions"),
+            ChapterHint(title="End", description="Wrap-up"),
+        ],
         language="de",
     )
     assert "Respond in German." in prompt
@@ -131,8 +133,9 @@ def test_custom_prompt_uses_permissive_schema_and_language_prefix():
 
 
 def test_builtin_templates_route_to_their_builders():
-    summary, _ = build_analysis_system_prompt(template_name="summary", language="en",
-                                              chapter_hints=[ChapterHint(title="Intro")])
+    summary, _ = build_analysis_system_prompt(
+        template_name="summary", language="en", chapter_hints=[ChapterHint(title="Intro")]
+    )
     assert summary == build_system_prompt([ChapterHint(title="Intro")], "en")
     protocol, schema = build_analysis_system_prompt(template_name="protocol", language="en")
     assert protocol == build_protocol_system_prompt("en")

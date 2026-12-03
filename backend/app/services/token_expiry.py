@@ -62,9 +62,7 @@ def expiry_warning(
     return None
 
 
-def build_expiry_message(
-    *, name: str, prefix: str, expires_at: datetime, days: int, app_url: str
-) -> tuple[str, str]:
+def build_expiry_message(*, name: str, prefix: str, expires_at: datetime, days: int, app_url: str) -> tuple[str, str]:
     """Return the (subject, body) of a reminder; `expires_at` is in UTC.
 
     Bilingual, German first: nothing records a user's language. Tokens expire
@@ -77,10 +75,7 @@ def build_expiry_message(
     at = expires_at.strftime("%Y-%m-%d %H:%M")
     # The sentence before the link introduces it; without one it simply ends.
     lead, link = (":", f"  {app_url}\n\n") if app_url else (".", "")
-    subject = (
-        f"Ihr API-Token für transkribierBAR läuft {when_de} ab"
-        f" / Your transkribierBAR API token expires {when_en}"
-    )
+    subject = f"Ihr API-Token für transkribierBAR läuft {when_de} ab / Your transkribierBAR API token expires {when_en}"
     body = (
         "Guten Tag,\n\n"
         f"Ihr API-Token „{name}“ ({prefix}…) für transkribierBAR läuft {when_de} ab, am {at} UTC.\n\n"
@@ -126,9 +121,10 @@ async def _notify(row, days: int) -> _Result:
     prefix, user_id = row["prefix"], row["user_id"]
     if not settings.SMTP_HOST or not settings.SMTP_FROM:
         logger.warning(
-            "no mail transport configured, not sending the %d-day expiry reminder "
-            "for API token %s of user %s",
-            days, prefix, user_id,
+            "no mail transport configured, not sending the %d-day expiry reminder for API token %s of user %s",
+            days,
+            prefix,
+            user_id,
         )
         return "logged"
     subject, body = build_expiry_message(
@@ -139,43 +135,50 @@ async def _notify(row, days: int) -> _Result:
         app_url=settings.APP_PUBLIC_URL,
     )
     try:
-        await asyncio.to_thread(
-            send_token_expiry_email, to_email=row["email"], subject=subject, body=body
-        )
+        await asyncio.to_thread(send_token_expiry_email, to_email=row["email"], subject=subject, body=body)
     except smtplib.SMTPRecipientsRefused as e:
         if _recipient_gone(e):
             # The relay would refuse it again on every run until the token expires.
             logger.warning(
-                "%d-day expiry reminder for API token %s of user %s rejected by the relay, "
-                "not retrying: %s",
-                days, prefix, user_id, e,
+                "%d-day expiry reminder for API token %s of user %s rejected by the relay, not retrying: %s",
+                days,
+                prefix,
+                user_id,
+                e,
             )
             return "rejected"
         logger.error(
             "%d-day expiry reminder for API token %s of user %s refused by the relay: %s",
-            days, prefix, user_id, e,
+            days,
+            prefix,
+            user_id,
+            e,
         )
         return "failed"
     except InvalidRecipientError as e:
         # The address will not become valid; sending again cannot help.
         logger.warning(
             "%d-day expiry reminder for API token %s of user %s not sent, not retrying: %s",
-            days, prefix, user_id, e,
+            days,
+            prefix,
+            user_id,
+            e,
         )
         return "rejected"
     except (smtplib.SMTPException, OSError) as e:
         logger.error(
             "send %d-day expiry reminder for API token %s of user %s: %s",
-            days, prefix, user_id, e,
+            days,
+            prefix,
+            user_id,
+            e,
         )
         return "failed"
     except Exception:
         # Anything else, e.g. the stdlib header parser's AttributeError on a
         # malformed address, or a UnicodeEncodeError at login. An exception
         # escaping here would end this reminder run early (cleanup_old_files catches it).
-        logger.exception(
-            "send %d-day expiry reminder for API token %s of user %s", days, prefix, user_id
-        )
+        logger.exception("send %d-day expiry reminder for API token %s of user %s", days, prefix, user_id)
         return "failed"
     return "sent"
 
@@ -214,9 +217,7 @@ async def send_expiry_reminders(db: Connection, *, now: datetime | None = None) 
             (now_s, (now + timedelta(days=days)).strftime(_TS_FORMAT), days),
         )
         for row in await cursor.fetchall():
-            if row["id"] in failed or not is_relevant(
-                parse_ts(row["created_at"]), parse_ts(row["expires_at"]), days
-            ):
+            if row["id"] in failed or not is_relevant(parse_ts(row["created_at"]), parse_ts(row["expires_at"]), days):
                 continue
             result = await _notify(row, days)
             if result != "failed":
@@ -230,9 +231,7 @@ async def send_expiry_reminders(db: Connection, *, now: datetime | None = None) 
                     )
                     await db.commit()
                 except sqlite3.Error as e:
-                    logger.error(
-                        "record %d-day expiry reminder for API token %s: %s", days, row["prefix"], e
-                    )
+                    logger.error("record %d-day expiry reminder for API token %s: %s", days, row["prefix"], e)
                     result = "failed"
             if result == "failed":
                 failed.add(row["id"])

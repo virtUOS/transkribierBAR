@@ -9,6 +9,7 @@ result a few seconds later.
 A reply that reached the output cap is the exception: the same request needs
 the same output, so it is not retried (2026-10-08: 4 of 4 attempts hit it).
 """
+
 import json
 
 import pytest
@@ -16,7 +17,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 from app.services.llm import base
 from app.services.llm.base import (
-    analysis_json_chat, ANALYSIS_RETRIES, LLMProvider, MalformedReply, OutputLimitExceeded,
+    analysis_json_chat,
+    ANALYSIS_RETRIES,
+    LLMProvider,
+    MalformedReply,
+    OutputLimitExceeded,
 )
 from app.services.llm.openai import OpenAIProvider
 
@@ -55,11 +60,14 @@ def test_the_cap_is_read_from_the_environment():
     import os
     import subprocess
     import sys
+
     out = subprocess.run(
         [sys.executable, "-c", "from app.config import settings; print(settings.LLM_ANALYSIS_MAX_TOKENS)"],
         env={**os.environ, "LLM_ANALYSIS_MAX_TOKENS": "4096"},
         cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-        capture_output=True, text=True, check=True,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     assert out.stdout.strip() == "4096"
 
@@ -87,11 +95,13 @@ async def test_survives_two_caught_loops_in_a_row():
     repetition detector (vLLM counted exactly two `repetition` stops), so the
     user got an error; their manual retry 26 seconds later succeeded."""
     provider = MagicMock(spec=LLMProvider)
-    provider._json_chat = AsyncMock(side_effect=[
-        json.JSONDecodeError("Expecting ',' delimiter", "{" + "\n" * 185, 186),
-        json.JSONDecodeError("Expecting ':' delimiter", "{" + "\n" * 75, 76),
-        {"summary": "ok"},
-    ])
+    provider._json_chat = AsyncMock(
+        side_effect=[
+            json.JSONDecodeError("Expecting ',' delimiter", "{" + "\n" * 185, 186),
+            json.JSONDecodeError("Expecting ':' delimiter", "{" + "\n" * 75, 76),
+            {"summary": "ok"},
+        ]
+    )
     assert await analysis_json_chat(provider, "sys", "user") == {"summary": "ok"}
     assert provider._json_chat.await_count == 3
 

@@ -38,7 +38,8 @@ async def _invitation_gate_allows(user_id: str, email: str | None) -> bool:
       different sub (edge case: admin revoked + re-invited) are also allowed.
     """
     from app.services.invitations import (
-        email_has_accepted_invitation, _now_str,
+        email_has_accepted_invitation,
+        _now_str,
     )
 
     if _is_admin_email(email):

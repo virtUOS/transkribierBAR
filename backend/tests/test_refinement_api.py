@@ -22,6 +22,7 @@ async def _setup_transcription(client, txn_id="test-refine"):
     upload_resp = await client.post("/api/upload", files={"file": ("test.mp3", b"fake", "audio/mpeg")})
     file_id = upload_resp.json()["id"]
     from app.database import get_db
+
     async with get_db() as db:
         # Look up the user_id that was created by the upload
         cursor = await db.execute("SELECT user_id FROM files WHERE id = ?", (file_id,))
@@ -30,11 +31,19 @@ async def _setup_transcription(client, txn_id="test-refine"):
         await db.execute(
             """INSERT INTO transcriptions (id, user_id, file_id, asr_backend, status, result_json)
                VALUES (?, ?, ?, ?, ?, ?)""",
-            (txn_id, user_id, file_id, "murmurai", "completed",
-             json.dumps([
-                 {"start": 0, "end": 5000, "text": "Hello world", "speaker": "Speaker 1"},
-                 {"start": 5000, "end": 10000, "text": "um how are you", "speaker": "Speaker 2"},
-             ])),
+            (
+                txn_id,
+                user_id,
+                file_id,
+                "murmurai",
+                "completed",
+                json.dumps(
+                    [
+                        {"start": 0, "end": 5000, "text": "Hello world", "speaker": "Speaker 1"},
+                        {"start": 5000, "end": 10000, "text": "um how are you", "speaker": "Speaker 2"},
+                    ]
+                ),
+            ),
         )
         await db.commit()
     return txn_id
@@ -91,8 +100,10 @@ async def test_refine_with_context():
 async def test_refine_returns_cached():
     mock_provider = AsyncMock()
     mock_provider.generate_refinement.return_value = LLMRefinementResponse(
-        utterances=[Utterance(start=0, end=5000, text="Cached.", speaker="Speaker 1"),
-                    Utterance(start=5000, end=10000, text="Result.", speaker="Speaker 2")],
+        utterances=[
+            Utterance(start=0, end=5000, text="Cached.", speaker="Speaker 1"),
+            Utterance(start=5000, end=10000, text="Result.", speaker="Speaker 2"),
+        ],
         changes_summary="Fixed punctuation",
     )
 
@@ -123,8 +134,10 @@ async def test_refine_no_provider_returns_503():
 async def test_get_refinement():
     mock_provider = AsyncMock()
     mock_provider.generate_refinement.return_value = LLMRefinementResponse(
-        utterances=[Utterance(start=0, end=5000, text="Hello.", speaker="Speaker 1"),
-                    Utterance(start=5000, end=10000, text="Hi.", speaker="Speaker 2")],
+        utterances=[
+            Utterance(start=0, end=5000, text="Hello.", speaker="Speaker 1"),
+            Utterance(start=5000, end=10000, text="Hi.", speaker="Speaker 2"),
+        ],
         changes_summary="Fixed punctuation",
     )
 
@@ -153,8 +166,10 @@ async def test_get_refinement_404():
 async def test_delete_refinement():
     mock_provider = AsyncMock()
     mock_provider.generate_refinement.return_value = LLMRefinementResponse(
-        utterances=[Utterance(start=0, end=5000, text="Hello.", speaker="Speaker 1"),
-                    Utterance(start=5000, end=10000, text="Hi.", speaker="Speaker 2")],
+        utterances=[
+            Utterance(start=0, end=5000, text="Hello.", speaker="Speaker 1"),
+            Utterance(start=5000, end=10000, text="Hi.", speaker="Speaker 2"),
+        ],
         changes_summary="Fixed punctuation",
     )
 

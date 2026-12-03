@@ -1,4 +1,5 @@
 """Helpers for the public guide and privacy notice pages."""
+
 import html
 import logging
 import math
@@ -39,6 +40,7 @@ def setting_values(lang: Lang) -> dict[str, str]:
 
 def apply_features(html_text: str, enabled: Mapping[str, bool]) -> str:
     """Drop disabled `<!--tw-feature:X-->…<!--/tw-feature:X-->` blocks, unwrap enabled ones."""
+
     def repl(m: re.Match) -> str:
         return m.group("body") if enabled.get(m.group("name"), False) else ""
 
@@ -52,9 +54,7 @@ def apply_features(html_text: str, enabled: Mapping[str, bool]) -> str:
 
 
 def fill_settings(html_text: str, values: Mapping[str, str]) -> str:
-    return _SETTING_RE.sub(
-        lambda m: html.escape(values.get(m.group(1), ""), quote=True), html_text
-    )
+    return _SETTING_RE.sub(lambda m: html.escape(values.get(m.group(1), ""), quote=True), html_text)
 
 
 def fill_settings_text(text: str, values: Mapping[str, str]) -> str:

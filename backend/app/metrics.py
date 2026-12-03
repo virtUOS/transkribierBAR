@@ -42,34 +42,40 @@ if _enabled:
 # --- Uploads ---
 file_uploads_total = _counter("transcription_file_uploads_total", "Total file uploads", ["file_type", "status"])
 file_upload_size_bytes = _histogram(
-    "transcription_file_upload_size_bytes", "Upload size in bytes",
+    "transcription_file_upload_size_bytes",
+    "Upload size in bytes",
     buckets=[1024, 10240, 102400, 1048576, 10485760, 104857600, 1073741824],
 )
 file_renames_total = _counter("transcription_file_renames_total", "Total file renames")
 
 # --- Transcription jobs ---
 transcriptions_total = _counter(
-    "transcription_jobs_total", "Total transcription jobs",
+    "transcription_jobs_total",
+    "Total transcription jobs",
     ["backend", "language", "model", "status"],
 )
 transcription_duration_seconds = _histogram(
-    "transcription_duration_seconds", "Transcription wall-clock duration",
+    "transcription_duration_seconds",
+    "Transcription wall-clock duration",
     labels=["backend", "language", "model"],
     buckets=[1, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600],
 )
 transcription_audio_duration_seconds = _histogram(
-    "transcription_audio_duration_seconds", "Input media duration (length of the audio being transcribed)",
+    "transcription_audio_duration_seconds",
+    "Input media duration (length of the audio being transcribed)",
     labels=["backend"],
     buckets=[10, 30, 60, 180, 300, 600, 1200, 1800, 3600, 7200, 14400],
 )
 transcription_realtime_factor = _histogram(
-    "transcription_realtime_factor", "Processing time divided by audio duration (lower is faster; <1 means faster than realtime)",
+    "transcription_realtime_factor",
+    "Processing time divided by audio duration (lower is faster; <1 means faster than realtime)",
     labels=["backend", "model"],
     buckets=[0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16],
 )
 transcription_queue_depth = _gauge("transcription_queue_depth", "Transcriptions in 'pending' state waiting to start")
 transcription_queue_wait_seconds = _histogram(
-    "transcription_queue_wait_seconds", "Time a job spent pending before processing started",
+    "transcription_queue_wait_seconds",
+    "Time a job spent pending before processing started",
     labels=["backend"],
     buckets=[0.1, 0.5, 1, 5, 15, 30, 60, 300, 900],
 )
@@ -97,20 +103,24 @@ llm_requests_total = _counter(
     ["provider", "model", "operation"],
 )
 llm_duration_seconds = _histogram(
-    "transcription_llm_duration_seconds", "LLM request duration",
+    "transcription_llm_duration_seconds",
+    "LLM request duration",
     labels=["provider", "model", "operation"],
     buckets=[1, 5, 10, 30, 60, 120],
 )
 llm_errors_total = _counter(
-    "transcription_llm_errors_total", "LLM errors",
+    "transcription_llm_errors_total",
+    "LLM errors",
     ["provider", "model", "operation"],
 )
 support_assistant_requests_total = _counter(
-    "transcription_support_assistant_requests_total", "Support assistant requests",
+    "transcription_support_assistant_requests_total",
+    "Support assistant requests",
     ["result"],
 )
 llm_tokens_total = _counter(
-    "transcription_llm_tokens_total", "LLM tokens consumed",
+    "transcription_llm_tokens_total",
+    "LLM tokens consumed",
     ["provider", "model", "operation", "kind"],  # kind: prompt | completion
 )
 
@@ -127,7 +137,8 @@ errors_total = _counter("transcription_errors_total", "Errors", ["error_type", "
 
 # --- API request duration ---
 api_request_duration_seconds = _histogram(
-    "transcription_api_request_duration_seconds", "API request duration",
+    "transcription_api_request_duration_seconds",
+    "API request duration",
     labels=["endpoint", "method", "status"],
     buckets=[0.1, 0.5, 1, 2, 5, 10, 30, 60],
 )
@@ -136,26 +147,29 @@ api_request_duration_seconds = _histogram(
 websocket_connections_active = _gauge("transcription_websocket_connections_active", "Active WebSocket connections")
 websocket_connections_total = _counter("transcription_websocket_connections_total", "Total WebSocket connections")
 websocket_messages_sent_total = _counter(
-    "transcription_websocket_messages_sent_total", "WebSocket messages sent to clients",
+    "transcription_websocket_messages_sent_total",
+    "WebSocket messages sent to clients",
     ["type"],  # type: status | error | title
 )
 websocket_disconnects_total = _counter(
-    "transcription_websocket_disconnects_total", "WebSocket disconnects",
+    "transcription_websocket_disconnects_total",
+    "WebSocket disconnects",
     ["reason"],  # reason: client_disconnect | auth_missing | not_found | completed | failed | not_found_record | error
 )
 
 # --- Cleanup ---
 cleanup_runs_total = _counter("transcription_cleanup_runs_total", "Cleanup job runs", ["status"])
-cleanup_items_deleted_total = _counter("transcription_cleanup_items_deleted_total", "Items deleted by cleanup", ["resource_type"])
+cleanup_items_deleted_total = _counter(
+    "transcription_cleanup_items_deleted_total", "Items deleted by cleanup", ["resource_type"]
+)
 
 # --- Storage ---
-storage_bytes = (
-    Gauge("transcription_storage_bytes", "Disk usage in bytes", ["path"]) if _enabled else None
-)
+storage_bytes = Gauge("transcription_storage_bytes", "Disk usage in bytes", ["path"]) if _enabled else None
 
 # --- Auth ---
 auth_failures_total = _counter(
-    "transcription_auth_failures_total", "Authentication failures",
+    "transcription_auth_failures_total",
+    "Authentication failures",
     ["reason"],  # reason: missing_headers | ws_missing_headers | invalid_token | no_invitation
 )
 
@@ -163,12 +177,14 @@ auth_failures_total = _counter(
 api_tokens_created_total = _counter("transcription_api_tokens_created_total", "API tokens created")
 api_tokens_revoked_total = _counter("transcription_api_tokens_revoked_total", "API tokens revoked")
 api_token_auth_total = _counter(
-    "transcription_api_token_auth_total", "API token authentication attempts",
+    "transcription_api_token_auth_total",
+    "API token authentication attempts",
     ["result"],  # result: success | failure
 )
 api_tokens_active = _gauge("transcription_api_tokens_active", "Active (non-revoked, non-expired) API tokens")
 api_token_expiry_reminders_total = _counter(
-    "transcription_api_token_expiry_reminders_total", "API token expiry reminders by outcome",
+    "transcription_api_token_expiry_reminders_total",
+    "API token expiry reminders by outcome",
     ["result"],  # result: sent | logged | rejected | failed
 )
 
@@ -187,13 +203,16 @@ users_new = (
         "New user registrations within a rolling window",
         ["window"],
     )
-    if _enabled else None
+    if _enabled
+    else None
 )
 
 # --- Invitations ---
 invitations_created_total = _counter("transcription_invitations_created_total", "Invitations created")
 invitations_accepted_total = _counter("transcription_invitations_accepted_total", "Invitations accepted on first login")
-invitations_expired_total = _counter("transcription_invitations_expired_total", "Invitations that transitioned to expired")
+invitations_expired_total = _counter(
+    "transcription_invitations_expired_total", "Invitations that transitioned to expired"
+)
 invitations_revoked_total = _counter("transcription_invitations_revoked_total", "Invitations revoked by an admin")
 
 

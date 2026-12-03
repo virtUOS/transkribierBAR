@@ -9,11 +9,14 @@ async def _setup(client, *, txn_id="test-analysis-src", with_refined=False):
     upload_resp = await client.post("/api/upload", files={"file": ("t.mp3", b"x", "audio/mpeg")})
     file_id = upload_resp.json()["id"]
     from app.database import get_db
+
     async with get_db() as db:
         row = await (await db.execute("SELECT user_id FROM files WHERE id = ?", (file_id,))).fetchone()
         user_id = row[0]
         original = json.dumps([{"start": 0, "end": 1000, "text": "original text", "speaker": "A"}])
-        refined = json.dumps([{"start": 0, "end": 1000, "text": "refined text", "speaker": "A"}]) if with_refined else None
+        refined = (
+            json.dumps([{"start": 0, "end": 1000, "text": "refined text", "speaker": "A"}]) if with_refined else None
+        )
         await db.execute(
             """INSERT INTO transcriptions
                (id, user_id, file_id, asr_backend, status, language, result_json, refined_utterances_json)
@@ -26,6 +29,7 @@ async def _setup(client, *, txn_id="test-analysis-src", with_refined=False):
 
 def _summary_response():
     from app.models import SummaryResult
+
     return SummaryResult(summary="ok", chapters=[], chapter_hints=None, language="en")
 
 
@@ -82,6 +86,7 @@ async def test_get_analysis_reports_stale_when_source_edited():
         analysis_id = post_resp.json()["id"]
 
         from app.database import get_db
+
         async with get_db() as db:
             await db.execute(
                 "UPDATE transcriptions SET result_json = ? WHERE id = ?",

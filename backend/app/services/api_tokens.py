@@ -42,9 +42,7 @@ async def create_token(
     # Capture current time once for all queries and the INSERT
     now_dt = datetime.now(timezone.utc)
     now = now_dt.strftime("%Y-%m-%d %H:%M:%S")
-    expires_at = (now_dt + timedelta(days=expires_in_days)).strftime(
-        "%Y-%m-%d %H:%M:%S"
-    )
+    expires_at = (now_dt + timedelta(days=expires_in_days)).strftime("%Y-%m-%d %H:%M:%S")
 
     # Check per-user cap (count truly active tokens: non-revoked and non-expired)
     cursor = await db.execute(
@@ -65,9 +63,7 @@ async def create_token(
     )
     row = await cursor.fetchone()
     if row is not None:
-        raise DuplicateTokenNameError(
-            f"An active token named '{name}' already exists for this user"
-        )
+        raise DuplicateTokenNameError(f"An active token named '{name}' already exists for this user")
 
     # Generate token
     raw_token = "tw_" + secrets.token_urlsafe(32)
@@ -142,9 +138,7 @@ async def revoke_token(db: Connection, *, user_id: str, token_id: str) -> bool:
     return cursor.rowcount > 0
 
 
-async def resolve_token(
-    db: Connection, *, raw_token: str
-) -> tuple[UserInfo, str] | None:
+async def resolve_token(db: Connection, *, raw_token: str) -> tuple[UserInfo, str] | None:
     """Resolve a raw token string to a (UserInfo, token_id) tuple.
 
     Returns None if the token is invalid, expired, revoked, or unknown.

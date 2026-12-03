@@ -3,6 +3,7 @@
 Browsers can't set headers on a WebSocket upgrade, so API clients pass
 `?token=tw_...` on /api/ws/status/{id}; uvicorn logs that path verbatim.
 """
+
 import logging
 import re
 

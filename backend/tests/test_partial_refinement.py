@@ -5,6 +5,7 @@ chunk timed out at 600s three times, twice in a row across two attempts; the
 other sixteen were fine each time. The user got nothing. After this, they get
 sixteen refined chunks and a list of what to retry.
 """
+
 import json
 
 import pytest
@@ -15,10 +16,7 @@ from app.services.llm.base import LLMProvider
 
 
 def _utterances(n):
-    return [
-        {"start": i * 1000, "end": i * 1000 + 500, "speaker": "S", "text": f"line {i}"}
-        for i in range(n)
-    ]
+    return [{"start": i * 1000, "end": i * 1000 + 500, "speaker": "S", "text": f"line {i}"} for i in range(n)]
 
 
 class _FailsRanges(LLMProvider):
@@ -85,11 +83,12 @@ async def test_empty_transcript_does_not_raise():
 async def test_ranges_sends_only_those_ranges():
     provider = _FailsRanges()
     result = await provider.generate_refinement(
-        json.dumps(_utterances(200)), ranges=[(50, 100), (150, 200)],
+        json.dumps(_utterances(200)),
+        ranges=[(50, 100), (150, 200)],
     )
     assert sorted(provider.sent_starts) == [50_000, 150_000]
-    assert result.utterances[0].text == "line 0"      # outside: returned as sent
-    assert result.utterances[50].text == "LINE 50"    # inside: refined
+    assert result.utterances[0].text == "line 0"  # outside: returned as sent
+    assert result.utterances[50].text == "LINE 50"  # inside: refined
     assert result.utterances[150].text == "LINE 150"
     assert result.failed_ranges == []
 
@@ -98,7 +97,9 @@ async def test_ranges_sends_only_those_ranges():
 async def test_retry_where_everything_fails_again_does_not_raise():
     provider = _FailsRanges(bad_starts={50_000})
     result = await provider.generate_refinement(
-        json.dumps(_utterances(100)), ranges=[(50, 100)], previous_summary="old summary",
+        json.dumps(_utterances(100)),
+        ranges=[(50, 100)],
+        previous_summary="old summary",
     )
     assert result.failed_ranges == [(50, 100)]
     assert result.changes_summary == "old summary"
@@ -109,7 +110,9 @@ async def test_retry_where_everything_fails_again_does_not_raise():
 async def test_previous_summary_is_folded_into_the_new_one():
     provider = _FailsRanges()
     result = await provider.generate_refinement(
-        json.dumps(_utterances(100)), ranges=[(50, 100)], previous_summary="old summary",
+        json.dumps(_utterances(100)),
+        ranges=[(50, 100)],
+        previous_summary="old summary",
     )
     assert provider.consolidated == ["old summary", "upper-cased from 50000"]
     assert result.changes_summary == "old summary | upper-cased from 50000"

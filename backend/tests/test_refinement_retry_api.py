@@ -1,5 +1,6 @@
 """POST /api/refine/{id} persists a partial result; POST /api/refine/{id}/retry
 re-runs only the failed ranges and splices the recovered ones back in."""
+
 import json
 from unittest.mock import AsyncMock, patch
 
@@ -15,10 +16,7 @@ PROVIDER = "app.routers.refinement.get_llm_provider"
 
 
 def _orig(n=4):
-    return [
-        {"start": i * 1000, "end": i * 1000 + 500, "text": f"line {i}", "speaker": "S"}
-        for i in range(n)
-    ]
+    return [{"start": i * 1000, "end": i * 1000 + 500, "text": f"line {i}", "speaker": "S"} for i in range(n)]
 
 
 async def _setup(client, *, refined=None, metadata=None, txn_id="retry-test"):
@@ -32,9 +30,16 @@ async def _setup(client, *, refined=None, metadata=None, txn_id="retry-test"):
                (id, user_id, file_id, asr_backend, status, result_json,
                 refined_utterances_json, refinement_metadata_json)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (txn_id, user_id, file_id, "murmurai", "completed", json.dumps(_orig()),
-             json.dumps(refined) if refined is not None else None,
-             json.dumps(metadata) if metadata is not None else None),
+            (
+                txn_id,
+                user_id,
+                file_id,
+                "murmurai",
+                "completed",
+                json.dumps(_orig()),
+                json.dumps(refined) if refined is not None else None,
+                json.dumps(metadata) if metadata is not None else None,
+            ),
         )
         await db.commit()
     return txn_id
@@ -60,10 +65,7 @@ def _partial_state():
 def _provider_returning(texts, failed_ranges=(), summary="merged"):
     provider = AsyncMock()
     provider.generate_refinement.return_value = LLMRefinementResponse(
-        utterances=[
-            Utterance(start=i * 1000, end=i * 1000 + 500, text=t, speaker="S")
-            for i, t in enumerate(texts)
-        ],
+        utterances=[Utterance(start=i * 1000, end=i * 1000 + 500, text=t, speaker="S") for i, t in enumerate(texts)],
         changes_summary=summary,
         failed_ranges=list(failed_ranges),
     )
@@ -77,7 +79,9 @@ def _client():
 @pytest.mark.asyncio
 async def test_initial_post_persists_partial_result_with_200():
     provider = _provider_returning(
-        ["LINE 0", "LINE 1", "line 2", "line 3"], failed_ranges=[(2, 4)], summary="half done",
+        ["LINE 0", "LINE 1", "line 2", "line 3"],
+        failed_ranges=[(2, 4)],
+        summary="half done",
     )
     async with _client() as client:
         txn = await _setup(client)
@@ -141,7 +145,8 @@ async def test_retry_keeps_a_range_that_fails_again():
     refined, metadata = _partial_state()
     provider = _provider_returning(
         ["line 0", "line 1", "line 2", "line 3"],
-        failed_ranges=[(2, 4)], summary="upper-cased first half",
+        failed_ranges=[(2, 4)],
+        summary="upper-cased first half",
     )
     async with _client() as client:
         txn = await _setup(client, refined=refined, metadata=metadata)

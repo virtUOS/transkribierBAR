@@ -10,6 +10,7 @@ Answers are canned and deterministic; nothing is transcribed or generated. Start
 An initial prompt containing "fake:fail" makes the ASR job fail, so the failure
 path can be exercised from the UI. GET /_fake/requests lists what was received.
 """
+
 import argparse
 import json
 import re
@@ -60,10 +61,17 @@ async def submit(
 ):
     size = len(await file.read())
     job_id = str(uuid.uuid4())
-    requests_log.append({
-        "api": "asr", "method": "POST", "id": job_id, "bytes": size,
-        "speaker_labels": speaker_labels, "language_code": language_code, "model": model,
-    })
+    requests_log.append(
+        {
+            "api": "asr",
+            "method": "POST",
+            "id": job_id,
+            "bytes": size,
+            "speaker_labels": speaker_labels,
+            "language_code": language_code,
+            "model": model,
+        }
+    )
     if initial_prompt and "fake:fail" in initial_prompt:
         transcripts[job_id] = {"id": job_id, "status": "error", "error": "Fake ASR failure"}
     else:
@@ -103,26 +111,38 @@ def _chat_reply(system: str, user: str) -> str:
             match = re.search(r"translate all text to ([^.\n]+)", system)
             tag = match.group(1) if match else "translated"
             return json.dumps({"utterances": [{**u, "text": f"[{tag}] {u['text']}"} for u in payload]})
-        return json.dumps({
-            "utterances": [{**u, "text": u["text"].replace("let us", "let's")} for u in payload],
-            "changes_summary": "Fixed punctuation.",
-        })
+        return json.dumps(
+            {
+                "utterances": [{**u, "text": u["text"].replace("let us", "let's")} for u in payload],
+                "changes_summary": "Fixed punctuation.",
+            }
+        )
     if system.startswith("You are a meeting protocol generator"):
-        return json.dumps({
-            "title": "Weekly project meeting",
-            "participants": ["SPEAKER_00", "SPEAKER_01"],
-            "key_points": [{"topic": "Testing", "speaker": "SPEAKER_01", "timestamp": 2400,
-                            "content": "The test suite was reviewed."}],
-            "decisions": [{"decision": "Add end-to-end tests.", "timestamp": 5200}],
-            "action_items": [{"task": "Write the tests", "assignee": "SPEAKER_00", "timestamp": 8000}],
-        })
-    return json.dumps({
-        "summary": "The team agreed to add end-to-end tests.",
-        "chapters": [
-            {"title": "Opening", "start_time": 0, "end_time": 5200, "summary": "Welcome and agenda."},
-            {"title": "Decision", "start_time": 5200, "end_time": 10500, "summary": "Tests get written."},
-        ],
-    })
+        return json.dumps(
+            {
+                "title": "Weekly project meeting",
+                "participants": ["SPEAKER_00", "SPEAKER_01"],
+                "key_points": [
+                    {
+                        "topic": "Testing",
+                        "speaker": "SPEAKER_01",
+                        "timestamp": 2400,
+                        "content": "The test suite was reviewed.",
+                    }
+                ],
+                "decisions": [{"decision": "Add end-to-end tests.", "timestamp": 5200}],
+                "action_items": [{"task": "Write the tests", "assignee": "SPEAKER_00", "timestamp": 8000}],
+            }
+        )
+    return json.dumps(
+        {
+            "summary": "The team agreed to add end-to-end tests.",
+            "chapters": [
+                {"title": "Opening", "start_time": 0, "end_time": 5200, "summary": "Welcome and agenda."},
+                {"title": "Decision", "start_time": 5200, "end_time": 10500, "summary": "Tests get written."},
+            ],
+        }
+    )
 
 
 @app.post("/v1/chat/completions")
@@ -138,10 +158,12 @@ async def chat_completions(request: Request):
         "object": "chat.completion",
         "created": 0,
         "model": body.get("model", "fake"),
-        "choices": [{"index": 0, "finish_reason": "stop",
-                     "message": {"role": "assistant", "content": content}}],
-        "usage": {"prompt_tokens": len(user) // 4, "completion_tokens": len(content) // 4,
-                  "total_tokens": (len(user) + len(content)) // 4},
+        "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}],
+        "usage": {
+            "prompt_tokens": len(user) // 4,
+            "completion_tokens": len(content) // 4,
+            "total_tokens": (len(user) + len(content)) // 4,
+        },
     }
 
 

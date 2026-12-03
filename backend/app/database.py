@@ -263,10 +263,7 @@ async def init_db(db_path: str) -> None:
             "AND translated_utterances_json != '' "
             "AND translation_source IS NULL"
         )
-        await db.execute(
-            "UPDATE analyses SET source = 'original' "
-            "WHERE analysis_json IS NOT NULL AND source IS NULL"
-        )
+        await db.execute("UPDATE analyses SET source = 'original' WHERE analysis_json IS NOT NULL AND source IS NULL")
         # Rows from before original_result_json existed get their state at the
         # update as their original (only NULL rows change)
         await db.execute(

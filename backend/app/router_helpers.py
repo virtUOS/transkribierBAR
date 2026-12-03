@@ -23,13 +23,16 @@ async def prompt_too_long_response(initial_prompt: str | None, hotwords: str | N
     if tokens <= PROMPT_TOKEN_LIMIT:
         return None
     # The code is for the frontend, which shows its own localized text.
-    return JSONResponse(status_code=422, content={
-        "detail": (
-            f"Initial prompt and hotwords together are too long "
-            f"({tokens} of {PROMPT_TOKEN_LIMIT} tokens). Please shorten them."
-        ),
-        "code": "prompt_too_long",
-    })
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": (
+                f"Initial prompt and hotwords together are too long "
+                f"({tokens} of {PROMPT_TOKEN_LIMIT} tokens). Please shorten them."
+            ),
+            "code": "prompt_too_long",
+        },
+    )
 
 
 async def ensure_transcription_owned(db, transcription_id: str, user_id: str) -> None:

@@ -10,8 +10,10 @@ from app.services import support_assistant
 
 def _reload(monkeypatch):
     import dotenv
+
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **kw: None)
     from app import config as config_module
+
     importlib.reload(config_module)
     return config_module
 
@@ -36,9 +38,12 @@ def test_load_corpora_fills_settings_and_features(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "LLM_PROVIDER", "")
     monkeypatch.setattr(settings, "DEFAULT_EXPIRY_HOURS", 72)
     monkeypatch.setattr(settings, "CONTACT_EMAIL", "a&b@example.org")
-    _write(tmp_path, "de.md",
-           "Frist __TW_SETTING_retention_days__ Tage. <!--tw-feature:llm-->KI<!--/tw-feature:llm--> "
-           "Kontakt __TW_SETTING_contact_email__")
+    _write(
+        tmp_path,
+        "de.md",
+        "Frist __TW_SETTING_retention_days__ Tage. <!--tw-feature:llm-->KI<!--/tw-feature:llm--> "
+        "Kontakt __TW_SETTING_contact_email__",
+    )
     _write(tmp_path, "en.md", "Retention __TW_SETTING_retention_days__ days")
     corpora = support_assistant.load_corpora(str(tmp_path), False)
     de = corpora["de"]
@@ -55,12 +60,15 @@ def test_missing_corpus_file_is_left_out(tmp_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("flag,provider,corpora,expected", [
-    (True, "openai", {"de": "a", "en": "b"}, True),
-    (False, "openai", {"de": "a", "en": "b"}, False),
-    (True, "", {"de": "a", "en": "b"}, False),
-    (True, "openai", {"en": "b"}, False),
-])
+@pytest.mark.parametrize(
+    "flag,provider,corpora,expected",
+    [
+        (True, "openai", {"de": "a", "en": "b"}, True),
+        (False, "openai", {"de": "a", "en": "b"}, False),
+        (True, "", {"de": "a", "en": "b"}, False),
+        (True, "openai", {"en": "b"}, False),
+    ],
+)
 async def test_config_reports_assistant_availability(monkeypatch, flag, provider, corpora, expected):
     monkeypatch.setattr(settings, "ENABLE_SUPPORT_ASSISTANT", flag)
     monkeypatch.setattr(settings, "LLM_PROVIDER", provider)

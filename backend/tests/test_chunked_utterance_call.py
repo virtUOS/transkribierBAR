@@ -7,11 +7,7 @@ from app.services.llm.base import LLMProvider, chunked_utterance_call
 
 
 def _utterances(n):
-    return [
-        {"start": i * 1000, "end": i * 1000 + 500,
-         "speaker": "SPEAKER_00", "text": f"line {i}"}
-        for i in range(n)
-    ]
+    return [{"start": i * 1000, "end": i * 1000 + 500, "speaker": "SPEAKER_00", "text": f"line {i}"} for i in range(n)]
 
 
 class _Recorder(LLMProvider):
@@ -44,7 +40,8 @@ class _Recorder(LLMProvider):
 async def test_preserves_input_order_not_completion_order():
     provider = _Recorder()
     results = await chunked_utterance_call(
-        provider, _utterances(150),
+        provider,
+        _utterances(150),
         build_system=lambda: "sys",
         operation="refinement",
     )
@@ -58,7 +55,8 @@ async def test_preserves_input_order_not_completion_order():
 async def test_runs_chunks_concurrently_under_a_bound():
     provider = _Recorder()
     await chunked_utterance_call(
-        provider, _utterances(400),
+        provider,
+        _utterances(400),
         build_system=lambda: "sys",
         operation="translation",
     )
@@ -70,7 +68,8 @@ async def test_runs_chunks_concurrently_under_a_bound():
 async def test_passes_the_operation_label_through():
     provider = _Recorder()
     await chunked_utterance_call(
-        provider, _utterances(60),
+        provider,
+        _utterances(60),
         build_system=lambda: "sys",
         operation="translation",
     )
@@ -81,7 +80,8 @@ async def test_passes_the_operation_label_through():
 async def test_single_chunk_transcript_still_works():
     provider = _Recorder()
     results = await chunked_utterance_call(
-        provider, _utterances(10),
+        provider,
+        _utterances(10),
         build_system=lambda: "sys",
         operation="refinement",
     )
@@ -97,12 +97,15 @@ class _RenamesSpeakers(_Recorder):
 
 @pytest.mark.asyncio
 async def test_same_count_call_returns_the_sent_speakers():
-    sent = _utterances(60)          # two chunks, SPEAKER_00 everywhere
+    sent = _utterances(60)  # two chunks, SPEAKER_00 everywhere
     sent[1]["speaker"] = None
     del sent[55]["speaker"]
     results = await chunked_utterance_call(
-        _RenamesSpeakers(), sent, build_system=lambda: "sys",
-        operation="refinement", expect_same_count=True,
+        _RenamesSpeakers(),
+        sent,
+        build_system=lambda: "sys",
+        operation="refinement",
+        expect_same_count=True,
     )
     got = [u.get("speaker") for data in results for u in data["utterances"]]
     assert got == [u.get("speaker") for u in sent]

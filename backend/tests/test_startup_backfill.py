@@ -1,4 +1,5 @@
 """Files stored before has_video existed get it at startup, from the file on disk."""
+
 import asyncio
 from unittest.mock import AsyncMock, patch
 

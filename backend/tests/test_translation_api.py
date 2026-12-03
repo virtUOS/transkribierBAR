@@ -9,17 +9,26 @@ async def _setup(client, *, txn_id="test-translate", with_refined=False):
     upload_resp = await client.post("/api/upload", files={"file": ("t.mp3", b"x", "audio/mpeg")})
     file_id = upload_resp.json()["id"]
     from app.database import get_db
+
     async with get_db() as db:
         row = await (await db.execute("SELECT user_id FROM files WHERE id = ?", (file_id,))).fetchone()
         user_id = row[0]
-        original = json.dumps([
-            {"start": 0, "end": 1000, "text": "Hallo Welt", "speaker": "A"},
-            {"start": 1000, "end": 2000, "text": "Wie geht es dir", "speaker": "B"},
-        ])
-        refined = json.dumps([
-            {"start": 0, "end": 1000, "text": "Hallo, Welt.", "speaker": "A"},
-            {"start": 1000, "end": 2000, "text": "Wie geht es dir?", "speaker": "B"},
-        ]) if with_refined else None
+        original = json.dumps(
+            [
+                {"start": 0, "end": 1000, "text": "Hallo Welt", "speaker": "A"},
+                {"start": 1000, "end": 2000, "text": "Wie geht es dir", "speaker": "B"},
+            ]
+        )
+        refined = (
+            json.dumps(
+                [
+                    {"start": 0, "end": 1000, "text": "Hallo, Welt.", "speaker": "A"},
+                    {"start": 1000, "end": 2000, "text": "Wie geht es dir?", "speaker": "B"},
+                ]
+            )
+            if with_refined
+            else None
+        )
         await db.execute(
             """INSERT INTO transcriptions
                (id, user_id, file_id, asr_backend, status, result_json, refined_utterances_json)
@@ -31,8 +40,7 @@ async def _setup(client, *, txn_id="test-translate", with_refined=False):
 
 
 def _translated(texts):
-    return [{"start": i * 1000, "end": (i + 1) * 1000, "text": t, "speaker": None}
-            for i, t in enumerate(texts)]
+    return [{"start": i * 1000, "end": (i + 1) * 1000, "text": t, "speaker": None} for i, t in enumerate(texts)]
 
 
 @pytest.mark.asyncio
@@ -41,8 +49,10 @@ async def test_translate_defaults_to_refined_when_available():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         txn_id, _ = await _setup(client, with_refined=True)
         translated = _translated(["Hello, world.", "How are you?"])
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", return_value=translated):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", return_value=translated),
+        ):
             resp = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
     assert resp.status_code == 200
     data = resp.json()
@@ -58,8 +68,10 @@ async def test_translate_defaults_to_original_without_refinement():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         txn_id, _ = await _setup(client, txn_id="test-translate-orig", with_refined=False)
         translated = _translated(["Hello world", "How are you"])
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", return_value=translated):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", return_value=translated),
+        ):
             resp = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
     assert resp.json()["source"] == "original"
 
@@ -83,8 +95,10 @@ async def test_translate_explicit_original_uses_original_even_with_refinement():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         txn_id, _ = await _setup(client, txn_id="test-translate-force-orig", with_refined=True)
         translated = _translated(["Hello world", "How are you"])
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", return_value=translated):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", return_value=translated),
+        ):
             resp = await client.post(
                 f"/api/translate/{txn_id}",
                 json={"target_language": "en", "source": "original"},
@@ -98,19 +112,27 @@ async def test_get_translation_reports_stale_when_source_changes():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         txn_id, user_id = await _setup(client, txn_id="test-translate-stale", with_refined=False)
         translated = _translated(["Hello world", "How are you"])
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", return_value=translated):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", return_value=translated),
+        ):
             await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
 
         # Mutate the original utterances to simulate a post-save edit.
         from app.database import get_db
+
         async with get_db() as db:
             await db.execute(
                 "UPDATE transcriptions SET result_json = ? WHERE id = ?",
-                (json.dumps([
-                    {"start": 0, "end": 1000, "text": "Hallo Welt EDITED", "speaker": "A"},
-                    {"start": 1000, "end": 2000, "text": "Wie geht es dir", "speaker": "B"},
-                ]), txn_id),
+                (
+                    json.dumps(
+                        [
+                            {"start": 0, "end": 1000, "text": "Hallo Welt EDITED", "speaker": "A"},
+                            {"start": 1000, "end": 2000, "text": "Wie geht es dir", "speaker": "B"},
+                        ]
+                    ),
+                    txn_id,
+                ),
             )
             await db.commit()
 
@@ -125,11 +147,14 @@ async def test_get_translation_reports_source_unavailable_after_refinement_delet
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         txn_id, _ = await _setup(client, txn_id="test-translate-missing", with_refined=True)
         translated = _translated(["Hello, world.", "How are you?"])
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", return_value=translated):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", return_value=translated),
+        ):
             await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
 
         from app.database import get_db
+
         async with get_db() as db:
             await db.execute(
                 "UPDATE transcriptions SET refined_utterances_json = NULL WHERE id = ?",
@@ -153,10 +178,9 @@ async def test_translate_rejects_the_transcripts_own_language():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         txn_id, _ = await _setup(client, txn_id="test-translate-same-lang")
         from app.database import get_db
+
         async with get_db() as db:
-            await db.execute(
-                "UPDATE transcriptions SET language = 'de' WHERE id = ?", (txn_id,)
-            )
+            await db.execute("UPDATE transcriptions SET language = 'de' WHERE id = ?", (txn_id,))
             await db.commit()
 
         with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()):
@@ -172,15 +196,16 @@ async def test_translate_allows_a_different_language():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         txn_id, _ = await _setup(client, txn_id="test-translate-other-lang")
         from app.database import get_db
+
         async with get_db() as db:
-            await db.execute(
-                "UPDATE transcriptions SET language = 'de' WHERE id = ?", (txn_id,)
-            )
+            await db.execute("UPDATE transcriptions SET language = 'de' WHERE id = ?", (txn_id,))
             await db.commit()
 
         translated = _translated(["Hello world", "How are you"])
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", return_value=translated):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", return_value=translated),
+        ):
             resp = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
 
     assert resp.status_code == 200
@@ -194,8 +219,10 @@ async def test_translate_allows_same_language_when_source_language_unknown():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         txn_id, _ = await _setup(client, txn_id="test-translate-null-lang")
         translated = _translated(["Hallo Welt", "Wie geht es dir"])
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", return_value=translated):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", return_value=translated),
+        ):
             resp = await client.post(f"/api/translate/{txn_id}", json={"target_language": "de"})
 
     assert resp.status_code == 200
@@ -204,19 +231,28 @@ async def test_translate_allows_same_language_when_source_language_unknown():
 async def _translate_then_edit_source(client, txn_id):
     """Store an English translation, then change the original's text so the
     stored translation is out of date."""
-    with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-         patch("app.routers.translation._call_llm_translation",
-               return_value=_translated(["Hello world", "How are you"])):
+    with (
+        patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+        patch(
+            "app.routers.translation._call_llm_translation", return_value=_translated(["Hello world", "How are you"])
+        ),
+    ):
         await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
 
     from app.database import get_db
+
     async with get_db() as db:
         await db.execute(
             "UPDATE transcriptions SET result_json = ? WHERE id = ?",
-            (json.dumps([
-                {"start": 0, "end": 1000, "text": "Hallo schöne Welt", "speaker": "A"},
-                {"start": 1000, "end": 2000, "text": "Wie geht es dir", "speaker": "B"},
-            ]), txn_id),
+            (
+                json.dumps(
+                    [
+                        {"start": 0, "end": 1000, "text": "Hallo schöne Welt", "speaker": "A"},
+                        {"start": 1000, "end": 2000, "text": "Wie geht es dir", "speaker": "B"},
+                    ]
+                ),
+                txn_id,
+            ),
         )
         await db.commit()
 
@@ -229,8 +265,10 @@ async def test_translate_without_force_returns_the_stale_cached_translation():
         await _translate_then_edit_source(client, txn_id)
 
         llm = AsyncMock(return_value=_translated(["Hello beautiful world", "How are you"]))
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", llm):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", llm),
+        ):
             resp = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
 
     assert resp.status_code == 200
@@ -248,8 +286,10 @@ async def test_translate_with_force_replaces_the_stale_translation():
         await _translate_then_edit_source(client, txn_id)
 
         llm = AsyncMock(return_value=_translated(["Hello beautiful world", "How are you"]))
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", llm):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", llm),
+        ):
             resp = await client.post(
                 f"/api/translate/{txn_id}",
                 json={"target_language": "en", "source": "original", "force": True},
@@ -272,17 +312,19 @@ async def test_translate_with_force_while_a_translation_is_in_progress_returns_4
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         txn_id, _ = await _setup(client, txn_id="test-translate-force-busy")
         from app.database import get_db
+
         async with get_db() as db:
             await db.execute(
-                "UPDATE transcriptions SET translated_utterances_json = '', "
-                "translation_language = 'en' WHERE id = ?",
+                "UPDATE transcriptions SET translated_utterances_json = '', translation_language = 'en' WHERE id = ?",
                 (txn_id,),
             )
             await db.commit()
 
         llm = AsyncMock(return_value=_translated(["Hello world", "How are you"]))
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", llm):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", llm),
+        ):
             resp = await client.post(
                 f"/api/translate/{txn_id}",
                 json={"target_language": "en", "force": True},
@@ -294,12 +336,15 @@ async def test_translate_with_force_while_a_translation_is_in_progress_returns_4
 
 async def _stored_translation(txn_id):
     from app.database import get_db
+
     async with get_db() as db:
-        row = await (await db.execute(
-            "SELECT translated_utterances_json, translation_language, "
-            "translation_source, translation_source_hash FROM transcriptions WHERE id = ?",
-            (txn_id,),
-        )).fetchone()
+        row = await (
+            await db.execute(
+                "SELECT translated_utterances_json, translation_language, "
+                "translation_source, translation_source_hash FROM transcriptions WHERE id = ?",
+                (txn_id,),
+            )
+        ).fetchone()
     return tuple(row)
 
 
@@ -317,8 +362,10 @@ async def test_failed_retranslation_keeps_the_stored_translation(failure):
             llm = AsyncMock(side_effect=RuntimeError("LLM down"))
         else:
             llm = AsyncMock(return_value=_translated(["only one"]))
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", llm):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", llm),
+        ):
             resp = await client.post(
                 f"/api/translate/{txn_id}",
                 json={"target_language": "fr", "source": "original", "force": True},
@@ -338,8 +385,10 @@ async def test_failed_first_translation_leaves_no_translation():
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         txn_id, _ = await _setup(client, txn_id="test-translate-fail-fresh")
         llm = AsyncMock(side_effect=RuntimeError("LLM down"))
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", llm):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", llm),
+        ):
             resp = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
 
     assert resp.status_code == 500
@@ -373,7 +422,9 @@ async def test_translate_requires_target_language():
         txn_id, _ = await _setup(client, txn_id="tr-422")
         with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()):
             resp = await client.post(f"/api/translate/{txn_id}", json={})
-            bad_source = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en", "source": "bogus"})
+            bad_source = await client.post(
+                f"/api/translate/{txn_id}", json={"target_language": "en", "source": "bogus"}
+            )
     assert resp.status_code == 422
     assert bad_source.status_code == 422
 
@@ -383,8 +434,10 @@ async def test_translate_404_for_foreign_transcription():
     async with _client() as client:
         txn_id, _ = await _setup(client, txn_id="tr-foreign")
         llm = AsyncMock()
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", llm):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", llm),
+        ):
             resp = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"}, headers=INTRUDER)
     assert resp.status_code == 404
     llm.assert_not_awaited()
@@ -394,6 +447,7 @@ async def test_translate_404_for_foreign_transcription():
 @pytest.mark.asyncio
 async def test_translate_400_while_transcription_not_completed():
     from app.database import get_db
+
     async with _client() as client:
         txn_id, _ = await _setup(client, txn_id="tr-pending")
         async with get_db() as db:
@@ -407,6 +461,7 @@ async def test_translate_400_while_transcription_not_completed():
 @pytest.mark.asyncio
 async def test_translate_429_while_translation_in_progress():
     from app.database import get_db
+
     async with _client() as client:
         txn_id, _ = await _setup(client, txn_id="tr-busy")
         async with get_db() as db:
@@ -416,8 +471,10 @@ async def test_translate_429_while_translation_in_progress():
             )
             await db.commit()
         llm = AsyncMock()
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", llm):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", llm),
+        ):
             resp = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
             get_resp = await client.get(f"/api/translate/{txn_id}")
     assert resp.status_code == 429
@@ -430,8 +487,10 @@ async def test_translate_returns_cached_result_for_same_language():
     async with _client() as client:
         txn_id, _ = await _setup(client, txn_id="tr-cache")
         llm = AsyncMock(return_value=_translated(["Hello world", "How are you"]))
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", llm):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", llm),
+        ):
             first = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
             second = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
             third = await client.post(f"/api/translate/{txn_id}", json={"target_language": "fr"})
@@ -448,8 +507,10 @@ async def test_translate_returns_cached_result_for_same_language():
 async def test_translate_count_mismatch_is_rejected_and_reset():
     async with _client() as client:
         txn_id, _ = await _setup(client, txn_id="tr-mismatch")
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation", AsyncMock(return_value=_translated(["only one"]))):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.translation._call_llm_translation", AsyncMock(return_value=_translated(["only one"]))),
+        ):
             resp = await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
     assert resp.status_code == 500
     assert "expected 2" in resp.json()["detail"]
@@ -459,7 +520,10 @@ async def test_translate_count_mismatch_is_rejected_and_reset():
 @pytest.mark.asyncio
 async def test_call_llm_translation_concatenates_chunks_in_order():
     from app.routers.translation import _call_llm_translation
-    chunked = AsyncMock(return_value=[{"utterances": [{"text": "a"}]}, {"utterances": [{"text": "b"}, {"text": "c"}]}, {}])
+
+    chunked = AsyncMock(
+        return_value=[{"utterances": [{"text": "a"}]}, {"utterances": [{"text": "b"}, {"text": "c"}]}, {}]
+    )
     with patch("app.routers.translation.chunked_utterance_call", chunked):
         out = await _call_llm_translation(AsyncMock(), [{"text": "x"}] * 3, "en")
     assert out == [{"text": "a"}, {"text": "b"}, {"text": "c"}]
@@ -474,9 +538,13 @@ async def test_get_translation_404s():
     async with _client() as client:
         txn_id, _ = await _setup(client, txn_id="tr-get-404")
         none_yet = await client.get(f"/api/translate/{txn_id}")
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation",
-                   AsyncMock(return_value=_translated(["Hello world", "How are you"]))):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch(
+                "app.routers.translation._call_llm_translation",
+                AsyncMock(return_value=_translated(["Hello world", "How are you"])),
+            ),
+        ):
             await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
         foreign = await client.get(f"/api/translate/{txn_id}", headers=INTRUDER)
         missing = await client.get("/api/translate/does-not-exist")
@@ -493,9 +561,13 @@ async def test_get_translation_404s():
 async def test_delete_translation_and_scoping():
     async with _client() as client:
         txn_id, _ = await _setup(client, txn_id="tr-del")
-        with patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.translation._call_llm_translation",
-                   AsyncMock(return_value=_translated(["Hello world", "How are you"]))):
+        with (
+            patch("app.routers.translation.get_llm_provider", return_value=AsyncMock()),
+            patch(
+                "app.routers.translation._call_llm_translation",
+                AsyncMock(return_value=_translated(["Hello world", "How are you"])),
+            ),
+        ):
             await client.post(f"/api/translate/{txn_id}", json={"target_language": "en"})
 
         foreign = await client.delete(f"/api/translate/{txn_id}", headers=INTRUDER)

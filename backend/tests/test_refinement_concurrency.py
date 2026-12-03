@@ -9,8 +9,12 @@ from app.services.llm.prompt import chunk_utterances_for_refinement
 
 def _utterances(n, start=0):
     return [
-        {"start": (start + i) * 1000, "end": (start + i) * 1000 + 500,
-         "speaker": "SPEAKER_00", "text": f"line {start + i}"}
+        {
+            "start": (start + i) * 1000,
+            "end": (start + i) * 1000 + 500,
+            "speaker": "SPEAKER_00",
+            "text": f"line {start + i}",
+        }
         for i in range(n)
     ]
 
@@ -62,8 +66,7 @@ async def test_refinement_runs_chunks_concurrently():
 
     assert provider.calls > 1, "expected the transcript to be chunked"
     assert provider.max_concurrent > 1, (
-        "chunks were sent sequentially; a long refinement then takes the sum of "
-        "every chunk's latency, which is minutes"
+        "chunks were sent sequentially; a long refinement then takes the sum of every chunk's latency, which is minutes"
     )
 
 

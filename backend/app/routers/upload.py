@@ -76,7 +76,9 @@ async def upload_file(
             has_video = await has_video_stream(file_path)
 
     media_type = ext.lstrip(".")
-    expires_at = (datetime.now(timezone.utc) + timedelta(hours=settings.DEFAULT_EXPIRY_HOURS)).strftime("%Y-%m-%d %H:%M:%S")
+    expires_at = (datetime.now(timezone.utc) + timedelta(hours=settings.DEFAULT_EXPIRY_HOURS)).strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
 
     async with get_db() as db:
         # Ensure user exists
@@ -114,7 +116,17 @@ async def get_media(
     if not await anyio.Path(file_path).exists():
         raise HTTPException(status_code=404, detail="File not found on disk")
 
-    media_types = {"mp3": "audio/mpeg", "wav": "audio/wav", "mp4": "video/mp4", "webm": "video/webm", "m4a": "audio/mp4", "mov": "video/quicktime", "aac": "audio/aac", "opus": "audio/ogg", "ogg": "audio/ogg"}
+    media_types = {
+        "mp3": "audio/mpeg",
+        "wav": "audio/wav",
+        "mp4": "video/mp4",
+        "webm": "video/webm",
+        "m4a": "audio/mp4",
+        "mov": "video/quicktime",
+        "aac": "audio/aac",
+        "opus": "audio/ogg",
+        "ogg": "audio/ogg",
+    }
     return FileResponse(file_path, media_type=media_types.get(row["media_type"], "application/octet-stream"))
 
 

@@ -10,11 +10,7 @@ from app.services.llm.openai import OpenAIProvider
 
 
 def _utterances(n):
-    return [
-        {"start": i * 1000, "end": i * 1000 + 500,
-         "speaker": "SPEAKER_00", "text": f"line {i}"}
-        for i in range(n)
-    ]
+    return [{"start": i * 1000, "end": i * 1000 + 500, "speaker": "SPEAKER_00", "text": f"line {i}"} for i in range(n)]
 
 
 class _FakeCompletions:
@@ -25,9 +21,7 @@ class _FakeCompletions:
     async def create(self, *, model, messages, **kwargs):
         self.tracker["calls"] += 1
         self.tracker["concurrent"] += 1
-        self.tracker["max_concurrent"] = max(
-            self.tracker["max_concurrent"], self.tracker["concurrent"]
-        )
+        self.tracker["max_concurrent"] = max(self.tracker["max_concurrent"], self.tracker["concurrent"])
         chunk = json.loads(messages[1]["content"])
         # Earlier chunks sleep longest, so completion order reverses input order.
         await asyncio.sleep(0.05 / (chunk[0]["start"] / 1000 + 1))
@@ -41,14 +35,10 @@ class _FakeCompletions:
         )
 
 
-def _fake_provider(
-    tracker, speaker_for: Callable[[dict], str | None] | None = None
-):
+def _fake_provider(tracker, speaker_for: Callable[[dict], str | None] | None = None):
     provider = OpenAIProvider.__new__(OpenAIProvider)
     provider._model = "fake"
-    provider._client = SimpleNamespace(
-        chat=SimpleNamespace(completions=_FakeCompletions(tracker, speaker_for))
-    )
+    provider._client = SimpleNamespace(chat=SimpleNamespace(completions=_FakeCompletions(tracker, speaker_for)))
     return provider
 
 

@@ -1,4 +1,5 @@
 """Media files in TEMP_PATH that no DB row references are swept after 24 h."""
+
 import os
 import time
 import uuid

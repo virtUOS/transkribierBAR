@@ -29,7 +29,11 @@ async def client(tmp_path):
 @pytest.mark.asyncio
 async def test_transcription_preset_crud(client):
     # Create
-    resp = await client.post("/api/presets/transcription", json={"name": "Lecture DE", "language": "de", "model": "large-v3"}, headers=DEV_HEADERS)
+    resp = await client.post(
+        "/api/presets/transcription",
+        json={"name": "Lecture DE", "language": "de", "model": "large-v3"},
+        headers=DEV_HEADERS,
+    )
     assert resp.status_code == 201
     data = resp.json()
     assert data["name"] == "Lecture DE"
@@ -42,7 +46,11 @@ async def test_transcription_preset_crud(client):
     assert len(resp.json()) == 1
 
     # Update
-    resp = await client.put(f"/api/presets/transcription/{preset_id}", json={"name": "Lecture DE v2", "language": "de", "model": "large-v3-turbo"}, headers=DEV_HEADERS)
+    resp = await client.put(
+        f"/api/presets/transcription/{preset_id}",
+        json={"name": "Lecture DE v2", "language": "de", "model": "large-v3-turbo"},
+        headers=DEV_HEADERS,
+    )
     assert resp.status_code == 200
     assert resp.json()["name"] == "Lecture DE v2"
 
@@ -57,7 +65,11 @@ async def test_transcription_preset_crud(client):
 
 @pytest.mark.asyncio
 async def test_analysis_preset_crud(client):
-    resp = await client.post("/api/presets/analysis", json={"name": "Summary EN", "template": "summary", "language": "en"}, headers=DEV_HEADERS)
+    resp = await client.post(
+        "/api/presets/analysis",
+        json={"name": "Summary EN", "template": "summary", "language": "en"},
+        headers=DEV_HEADERS,
+    )
     assert resp.status_code == 201
     preset_id = resp.json()["id"]
 
@@ -70,7 +82,11 @@ async def test_analysis_preset_crud(client):
 
 @pytest.mark.asyncio
 async def test_refinement_preset_crud(client):
-    resp = await client.post("/api/presets/refinement", json={"name": "CS Lecture", "context": "Computer science lecture"}, headers=DEV_HEADERS)
+    resp = await client.post(
+        "/api/presets/refinement",
+        json={"name": "CS Lecture", "context": "Computer science lecture"},
+        headers=DEV_HEADERS,
+    )
     assert resp.status_code == 201
     preset_id = resp.json()["id"]
 
@@ -88,7 +104,9 @@ async def test_bundle_crud_and_default(client):
     t_id = resp.json()["id"]
 
     # Create bundle
-    resp = await client.post("/api/presets/bundles", json={"name": "My Workflow", "transcription_preset_id": t_id}, headers=DEV_HEADERS)
+    resp = await client.post(
+        "/api/presets/bundles", json={"name": "My Workflow", "transcription_preset_id": t_id}, headers=DEV_HEADERS
+    )
     assert resp.status_code == 201
     bundle_id = resp.json()["id"]
     assert resp.json()["is_default"] is False
@@ -121,7 +139,9 @@ async def test_delete_preset_nullifies_bundle_reference(client):
     # Create preset and bundle referencing it
     resp = await client.post("/api/presets/transcription", json={"name": "T1"}, headers=DEV_HEADERS)
     t_id = resp.json()["id"]
-    await client.post("/api/presets/bundles", json={"name": "Bundle", "transcription_preset_id": t_id}, headers=DEV_HEADERS)
+    await client.post(
+        "/api/presets/bundles", json={"name": "Bundle", "transcription_preset_id": t_id}, headers=DEV_HEADERS
+    )
 
     # Delete the preset
     await client.delete(f"/api/presets/transcription/{t_id}", headers=DEV_HEADERS)
@@ -136,7 +156,9 @@ async def test_delete_preset_nullifies_bundle_reference(client):
 @pytest.mark.asyncio
 async def test_user_isolation(client):
     # Create preset as user A
-    resp = await client.post("/api/presets/transcription", json={"name": "A preset"}, headers={"X-Auth-Request-User": "user-a"})
+    resp = await client.post(
+        "/api/presets/transcription", json={"name": "A preset"}, headers={"X-Auth-Request-User": "user-a"}
+    )
     assert resp.status_code == 201
 
     # User B should not see it
@@ -151,7 +173,9 @@ async def test_bundle_rejects_foreign_preset(client):
     b = {"X-Auth-Request-User": "user-b"}
 
     tp = (await client.post("/api/presets/transcription", json={"name": "A tp"}, headers=a)).json()["id"]
-    ap = (await client.post("/api/presets/analysis", json={"name": "A ap", "template": "summary"}, headers=a)).json()["id"]
+    ap = (await client.post("/api/presets/analysis", json={"name": "A ap", "template": "summary"}, headers=a)).json()[
+        "id"
+    ]
     rp = (await client.post("/api/presets/refinement", json={"name": "A rp"}, headers=a)).json()["id"]
 
     for field, value in [("transcription_preset_id", tp), ("analysis_preset_id", ap), ("refinement_preset_id", rp)]:
@@ -164,7 +188,11 @@ async def test_bundle_rejects_foreign_preset(client):
 
     # Update must reject the same way.
     own_tp = (await client.post("/api/presets/transcription", json={"name": "B tp"}, headers=b)).json()["id"]
-    bundle_id = (await client.post("/api/presets/bundles", json={"name": "B bundle", "transcription_preset_id": own_tp}, headers=b)).json()["id"]
+    bundle_id = (
+        await client.post(
+            "/api/presets/bundles", json={"name": "B bundle", "transcription_preset_id": own_tp}, headers=b
+        )
+    ).json()["id"]
     resp = await client.put(
         f"/api/presets/bundles/{bundle_id}",
         json={"name": "B bundle", "analysis_preset_id": ap},
@@ -177,10 +205,22 @@ A = {"X-Auth-Request-User": "user-a"}
 B = {"X-Auth-Request-User": "user-b"}
 
 _PRESET_BODIES = {
-    "transcription": {"name": "T", "language": "de", "model": "large-v3", "min_speakers": 2, "max_speakers": 4,
-                      "initial_prompt": "Vorlesung", "hotwords": "Osnabrück"},
-    "analysis": {"name": "An", "template": "agenda", "agenda": "1. Budget", "language": "en",
-                 "chapter_hints": [{"title": "Intro"}, {"description": "Q&A"}]},
+    "transcription": {
+        "name": "T",
+        "language": "de",
+        "model": "large-v3",
+        "min_speakers": 2,
+        "max_speakers": 4,
+        "initial_prompt": "Vorlesung",
+        "hotwords": "Osnabrück",
+    },
+    "analysis": {
+        "name": "An",
+        "template": "agenda",
+        "agenda": "1. Budget",
+        "language": "en",
+        "chapter_hints": [{"title": "Intro"}, {"description": "Q&A"}],
+    },
     "refinement": {"name": "R", "context": "Physics lecture"},
 }
 
@@ -207,7 +247,9 @@ async def test_preset_is_invisible_and_immutable_for_other_users(client, kind):
     preset_id = (await client.post(f"/api/presets/{kind}", json=body, headers=A)).json()["id"]
 
     assert (await client.get(f"/api/presets/{kind}/{preset_id}", headers=B)).status_code == 404
-    assert (await client.put(f"/api/presets/{kind}/{preset_id}", json={**body, "name": "hijack"}, headers=B)).status_code == 404
+    assert (
+        await client.put(f"/api/presets/{kind}/{preset_id}", json={**body, "name": "hijack"}, headers=B)
+    ).status_code == 404
     assert (await client.delete(f"/api/presets/{kind}/{preset_id}", headers=B)).status_code == 404
 
     own = await client.get(f"/api/presets/{kind}/{preset_id}", headers=A)
@@ -240,7 +282,9 @@ async def test_analysis_preset_rejects_empty_chapter_hint(client):
 @pytest.mark.asyncio
 async def test_analysis_preset_update_can_clear_chapter_hints(client):
     preset_id = (await client.post("/api/presets/analysis", json=_PRESET_BODIES["analysis"], headers=A)).json()["id"]
-    resp = await client.put(f"/api/presets/analysis/{preset_id}", json={"name": "An2", "template": "summary"}, headers=A)
+    resp = await client.put(
+        f"/api/presets/analysis/{preset_id}", json={"name": "An2", "template": "summary"}, headers=A
+    )
     assert resp.status_code == 200
     assert resp.json()["chapter_hints"] is None
     assert resp.json()["agenda"] is None
@@ -250,7 +294,9 @@ async def test_analysis_preset_update_can_clear_chapter_hints(client):
 @pytest.mark.asyncio
 async def test_refinement_preset_update(client):
     preset_id = (await client.post("/api/presets/refinement", json={"name": "R"}, headers=A)).json()["id"]
-    resp = await client.put(f"/api/presets/refinement/{preset_id}", json={"name": "R2", "context": "Chemistry"}, headers=A)
+    resp = await client.put(
+        f"/api/presets/refinement/{preset_id}", json={"name": "R2", "context": "Chemistry"}, headers=A
+    )
     assert resp.status_code == 200
     assert resp.json()["context"] == "Chemistry"
     listed = (await client.get("/api/presets/refinement", headers=A)).json()
@@ -262,7 +308,9 @@ async def test_bundle_is_invisible_and_immutable_for_other_users(client):
     bundle_id = (await client.post("/api/presets/bundles", json={"name": "A's"}, headers=A)).json()["id"]
 
     assert (await client.get(f"/api/presets/bundles/{bundle_id}", headers=B)).status_code == 404
-    assert (await client.put(f"/api/presets/bundles/{bundle_id}", json={"name": "hijack"}, headers=B)).status_code == 404
+    assert (
+        await client.put(f"/api/presets/bundles/{bundle_id}", json={"name": "hijack"}, headers=B)
+    ).status_code == 404
     assert (await client.put(f"/api/presets/bundles/{bundle_id}/default", headers=B)).status_code == 404
     assert (await client.delete(f"/api/presets/bundles/{bundle_id}", headers=B)).status_code == 404
     assert (await client.get("/api/presets/bundles", headers=B)).json() == []
@@ -285,7 +333,9 @@ async def test_bundle_unknown_id_is_404(client):
 async def test_bundle_update_replaces_references(client):
     tp = (await client.post("/api/presets/transcription", json={"name": "T"}, headers=A)).json()["id"]
     rp = (await client.post("/api/presets/refinement", json={"name": "R"}, headers=A)).json()["id"]
-    bundle_id = (await client.post("/api/presets/bundles", json={"name": "B", "transcription_preset_id": tp}, headers=A)).json()["id"]
+    bundle_id = (
+        await client.post("/api/presets/bundles", json={"name": "B", "transcription_preset_id": tp}, headers=A)
+    ).json()["id"]
 
     resp = await client.put(
         f"/api/presets/bundles/{bundle_id}",
@@ -327,10 +377,19 @@ async def test_default_bundle_expands_all_presets(client):
     tp = (await client.post("/api/presets/transcription", json=_PRESET_BODIES["transcription"], headers=A)).json()["id"]
     ap = (await client.post("/api/presets/analysis", json=_PRESET_BODIES["analysis"], headers=A)).json()["id"]
     rp = (await client.post("/api/presets/refinement", json=_PRESET_BODIES["refinement"], headers=A)).json()["id"]
-    bundle_id = (await client.post("/api/presets/bundles", json={
-        "name": "Full", "transcription_preset_id": tp, "analysis_preset_id": ap,
-        "refinement_preset_id": rp, "translate_language": "fr",
-    }, headers=A)).json()["id"]
+    bundle_id = (
+        await client.post(
+            "/api/presets/bundles",
+            json={
+                "name": "Full",
+                "transcription_preset_id": tp,
+                "analysis_preset_id": ap,
+                "refinement_preset_id": rp,
+                "translate_language": "fr",
+            },
+            headers=A,
+        )
+    ).json()["id"]
     await client.put(f"/api/presets/bundles/{bundle_id}/default", headers=A)
 
     data = (await client.get("/api/presets/default", headers=A)).json()
@@ -346,9 +405,17 @@ async def test_default_bundle_expands_all_presets(client):
 async def test_default_bundle_with_deleted_presets_expands_to_none(client):
     ap = (await client.post("/api/presets/analysis", json={"name": "a"}, headers=A)).json()["id"]
     rp = (await client.post("/api/presets/refinement", json={"name": "r"}, headers=A)).json()["id"]
-    bundle_id = (await client.post("/api/presets/bundles", json={
-        "name": "B", "analysis_preset_id": ap, "refinement_preset_id": rp,
-    }, headers=A)).json()["id"]
+    bundle_id = (
+        await client.post(
+            "/api/presets/bundles",
+            json={
+                "name": "B",
+                "analysis_preset_id": ap,
+                "refinement_preset_id": rp,
+            },
+            headers=A,
+        )
+    ).json()["id"]
     await client.put(f"/api/presets/bundles/{bundle_id}/default", headers=A)
     await client.delete(f"/api/presets/analysis/{ap}", headers=A)
     await client.delete(f"/api/presets/refinement/{rp}", headers=A)

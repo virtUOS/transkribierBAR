@@ -13,8 +13,20 @@ async def _write_without_metadata(input_path: str, output_path: str, codec_args:
     """
     process = await asyncio.create_subprocess_exec(
         # -hide_banner -loglevel error: a failure's stderr must not dump the input's tags
-        settings.FFMPEG_PATH, "-hide_banner", "-loglevel", "error", "-y", "-i", input_path,
-        "-map_metadata", "-1", "-map_chapters", "-1", "-vn", *codec_args, output_path,
+        settings.FFMPEG_PATH,
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-y",
+        "-i",
+        input_path,
+        "-map_metadata",
+        "-1",
+        "-map_chapters",
+        "-1",
+        "-vn",
+        *codec_args,
+        output_path,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
@@ -54,8 +66,15 @@ async def convert_to_mp3(input_path: str) -> str:
 async def _carries_metadata(path: str) -> bool:
     """Whether ffprobe finds tags (besides ffmpeg's own encoder tag), a non-audio stream or a chapter."""
     process = await asyncio.create_subprocess_exec(
-        settings.FFPROBE_PATH, "-v", "error", "-show_entries", "format_tags:stream=codec_type",
-        "-show_chapters", "-of", "json", path,
+        settings.FFPROBE_PATH,
+        "-v",
+        "error",
+        "-show_entries",
+        "format_tags:stream=codec_type",
+        "-show_chapters",
+        "-of",
+        "json",
+        path,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
@@ -84,7 +103,9 @@ async def ensure_clean_asr_copy(file_path: str, mp3_path: str) -> str:
 
     # Named after the upload, so the orphan sweep removes it if a crash leaves it behind
     fd, tmp_path = tempfile.mkstemp(
-        dir=os.path.dirname(mp3_path), prefix=os.path.basename(mp3_path) + ".", suffix=".mp3",
+        dir=os.path.dirname(mp3_path),
+        prefix=os.path.basename(mp3_path) + ".",
+        suffix=".mp3",
     )
     os.close(fd)
     try:
@@ -102,8 +123,14 @@ async def get_media_duration(file_path: str) -> float | None:
     process = None
     try:
         process = await asyncio.create_subprocess_exec(
-            settings.FFPROBE_PATH, "-v", "error", "-show_entries", "format=duration",
-            "-of", "default=noprint_wrappers=1:nokey=1", file_path,
+            settings.FFPROBE_PATH,
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            file_path,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
@@ -126,8 +153,16 @@ async def has_video_stream(file_path: str) -> bool:
     process = None
     try:
         process = await asyncio.create_subprocess_exec(
-            settings.FFPROBE_PATH, "-v", "error", "-select_streams", "v",
-            "-show_entries", "stream=codec_type", "-of", "csv=p=0", file_path,
+            settings.FFPROBE_PATH,
+            "-v",
+            "error",
+            "-select_streams",
+            "v",
+            "-show_entries",
+            "stream=codec_type",
+            "-of",
+            "csv=p=0",
+            file_path,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )

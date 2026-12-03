@@ -176,14 +176,17 @@ async def test_spa_client_routes_get_uncached_index(spa, raw_path):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("raw_path", [
-    "/handbuch/index.html",
-    "/./handbuch/index.html",
-    "/img/../handbuch/index.html",
-    "/%2e/handbuch/index.html",
-    "/HANDBUCH/index.html",
-    "/x/../handbuch/static/guide.css",
-])
+@pytest.mark.parametrize(
+    "raw_path",
+    [
+        "/handbuch/index.html",
+        "/./handbuch/index.html",
+        "/img/../handbuch/index.html",
+        "/%2e/handbuch/index.html",
+        "/HANDBUCH/index.html",
+        "/x/../handbuch/static/guide.css",
+    ],
+)
 async def test_spa_never_serves_guide_files(spa, raw_path):
     """Guide templates are served only by public_pages, which fills them in and adds the CSP."""
     spa_app, _, _ = spa
@@ -214,10 +217,20 @@ def test_safe_static_file_accepts_symlinked_static_dir(spa, tmp_path):
     assert os.path.samefile(safe_static_file(str(linked), "favicon.svg"), static / "favicon.svg")
 
 
-@pytest.mark.parametrize("template", [
-    "", "assets", "missing.txt", "favicon.svg\x00", "\x00",
-    "{secret}", "../secret.txt", "img/../../secret.txt", "link.txt",
-])
+@pytest.mark.parametrize(
+    "template",
+    [
+        "",
+        "assets",
+        "missing.txt",
+        "favicon.svg\x00",
+        "\x00",
+        "{secret}",
+        "../secret.txt",
+        "img/../../secret.txt",
+        "link.txt",
+    ],
+)
 def test_safe_static_file_rejects(spa, template):
     _, static, secret = spa
     assert safe_static_file(str(static), _target(template, secret)) is None

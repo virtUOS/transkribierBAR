@@ -39,8 +39,10 @@ def test_api_token_settings_defaults(monkeypatch):
     # Neutralize the repo .env so reload() sees only the shell environment,
     # otherwise a local developer .env with ENABLE_API_TOKENS=true leaks in.
     import dotenv
+
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **kw: None)
     from app import config as config_module
+
     for var in ("ENABLE_API_TOKENS", "API_TOKEN_MAX_PER_USER", "API_TOKEN_DEFAULT_EXPIRY_DAYS"):
         monkeypatch.delenv(var, raising=False)
     importlib.reload(config_module)
@@ -51,8 +53,10 @@ def test_api_token_settings_defaults(monkeypatch):
 
 def test_api_token_settings_from_env(monkeypatch):
     import dotenv
+
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **kw: None)
     from app import config as config_module
+
     monkeypatch.setenv("ENABLE_API_TOKENS", "true")
     monkeypatch.setenv("API_TOKEN_MAX_PER_USER", "5")
     monkeypatch.setenv("API_TOKEN_DEFAULT_EXPIRY_DAYS", "30")
@@ -65,8 +69,10 @@ def test_api_token_settings_from_env(monkeypatch):
 @pytest.mark.parametrize("value", ["0", "-5", "366"])
 def test_api_token_default_expiry_out_of_range_refuses_start(monkeypatch, value):
     import dotenv
+
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **kw: None)
     from app import config as config_module
+
     monkeypatch.setenv("API_TOKEN_DEFAULT_EXPIRY_DAYS", value)
     with pytest.raises(ValueError, match="API_TOKEN_DEFAULT_EXPIRY_DAYS must be between 1 and 365"):
         importlib.reload(config_module)
@@ -77,8 +83,10 @@ def test_api_token_default_expiry_out_of_range_refuses_start(monkeypatch, value)
 @pytest.mark.parametrize("value", ["1", "365"])
 def test_api_token_default_expiry_bounds_accepted(monkeypatch, value):
     import dotenv
+
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **kw: None)
     from app import config as config_module
+
     monkeypatch.setenv("API_TOKEN_DEFAULT_EXPIRY_DAYS", value)
     importlib.reload(config_module)
     assert config_module.settings.API_TOKEN_DEFAULT_EXPIRY_DAYS == int(value)
@@ -88,16 +96,27 @@ def test_api_token_default_expiry_bounds_accepted(monkeypatch, value):
 
 def test_invitation_config_defaults(monkeypatch):
     import dotenv
+
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **kw: None)
     from app import config as config_module
+
     # Ensure env is clean, then reload settings
     for key in [
-        "INVITATION_MODE", "ADMIN_EMAILS",
-        "KEYCLOAK_ADMIN_URL", "KEYCLOAK_ADMIN_REALM",
-        "KEYCLOAK_TARGET_REALM", "KEYCLOAK_ADMIN_CLIENT_ID",
+        "INVITATION_MODE",
+        "ADMIN_EMAILS",
+        "KEYCLOAK_ADMIN_URL",
+        "KEYCLOAK_ADMIN_REALM",
+        "KEYCLOAK_TARGET_REALM",
+        "KEYCLOAK_ADMIN_CLIENT_ID",
         "KEYCLOAK_ADMIN_CLIENT_SECRET",
-        "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM", "SMTP_STARTTLS",
-        "APP_PUBLIC_URL", "INVITATION_EXPIRY_DAYS",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "SMTP_USER",
+        "SMTP_PASSWORD",
+        "SMTP_FROM",
+        "SMTP_STARTTLS",
+        "APP_PUBLIC_URL",
+        "INVITATION_EXPIRY_DAYS",
     ]:
         monkeypatch.delenv(key, raising=False)
     importlib.reload(config_module)
@@ -121,8 +140,10 @@ def test_invitation_config_defaults(monkeypatch):
 
 def test_admin_emails_lowercased_and_trimmed(monkeypatch):
     import dotenv
+
     monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **kw: None)
     from app import config as config_module
+
     monkeypatch.delenv("ADMIN_EMAILS", raising=False)
     monkeypatch.setenv("ADMIN_EMAILS", "Alice@Example.com, bob@example.com ")
     importlib.reload(config_module)

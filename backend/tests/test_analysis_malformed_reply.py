@@ -9,6 +9,7 @@ The frontend explains it in the UI language, keyed on `code` rather than the
 status: the proxy in front of the app answers 502 itself when the app is down,
 and that must not be reported as a malformed model reply.
 """
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 from unittest.mock import AsyncMock, patch
@@ -42,8 +43,12 @@ async def test_a_malformed_reply_removes_the_placeholder_so_the_user_can_try_aga
         with patch("app.routers.analysis.get_llm_provider", return_value=provider):
             await client.post("/api/analysis/test-analysis-malformed-retry", json={"template": "summary"})
     from app.database import get_db
+
     async with get_db() as db:
-        row = await (await db.execute(
-            "SELECT COUNT(*) FROM analyses WHERE transcription_id = ?", ("test-analysis-malformed-retry",),
-        )).fetchone()
+        row = await (
+            await db.execute(
+                "SELECT COUNT(*) FROM analyses WHERE transcription_id = ?",
+                ("test-analysis-malformed-retry",),
+            )
+        ).fetchone()
     assert row[0] == 0

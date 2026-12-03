@@ -6,11 +6,17 @@ from app.database import get_db
 from app.dependencies import get_session_user
 from app.metrics import inc, api_tokens_created_total, api_tokens_revoked_total
 from app.models import (
-    TokenCreateRequest, TokenCreateResponse, TokenListItem, UserInfo,
+    TokenCreateRequest,
+    TokenCreateResponse,
+    TokenListItem,
+    UserInfo,
 )
 from app.services.api_tokens import (
-    create_token, list_tokens, revoke_token,
-    DuplicateTokenNameError, TokenLimitError,
+    create_token,
+    list_tokens,
+    revoke_token,
+    DuplicateTokenNameError,
+    TokenLimitError,
 )
 
 
@@ -35,16 +41,21 @@ async def create_api_token(
         )
         try:
             created = await create_token(
-                db, user_id=user.id, name=req.name, expires_in_days=req.expires_in_days,
+                db,
+                user_id=user.id,
+                name=req.name,
+                expires_in_days=req.expires_in_days,
             )
         except DuplicateTokenNameError as e:
             # The code is for the frontend, which shows its own localized text.
             return JSONResponse(
-                status_code=409, content={"detail": str(e), "code": "duplicate_token_name"},
+                status_code=409,
+                content={"detail": str(e), "code": "duplicate_token_name"},
             )
         except TokenLimitError as e:
             return JSONResponse(
-                status_code=429, content={"detail": str(e), "code": "token_limit_reached"},
+                status_code=429,
+                content={"detail": str(e), "code": "token_limit_reached"},
             )
     inc(api_tokens_created_total)
     return TokenCreateResponse(**created)
@@ -66,7 +77,8 @@ async def revoke_api_token(
         ok = await revoke_token(db, user_id=user.id, token_id=token_id)
     if not ok:
         return JSONResponse(
-            status_code=404, content={"detail": "Token not found", "code": "token_not_found"},
+            status_code=404,
+            content={"detail": "Token not found", "code": "token_not_found"},
         )
     inc(api_tokens_revoked_total)
     return Response(status_code=204)

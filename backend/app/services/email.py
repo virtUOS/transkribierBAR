@@ -25,7 +25,7 @@ def _body_html(invite_url: str) -> str:
     return (
         "<p>You have been invited to transkribierBAR.</p>"
         f'<p><a href="{invite_url}">Click here to set up your account</a></p>'
-        f'<p>Or paste this link into your browser:<br><code>{invite_url}</code></p>'
+        f"<p>Or paste this link into your browser:<br><code>{invite_url}</code></p>"
         "<p>This link expires in 7 days. If you did not expect this email, you can ignore it.</p>"
     )
 

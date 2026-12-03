@@ -125,9 +125,11 @@ def test_send_token_expiry_email_uses_settings():
 
 def test_mail_is_ascii_on_the_wire_and_reads_back():
     subject, body = build_expiry_message(
-        name="Größe", prefix="tw_abcdefgh1",
+        name="Größe",
+        prefix="tw_abcdefgh1",
         expires_at=datetime(2027, 1, 15, 10, 30, tzinfo=timezone.utc),
-        days=3, app_url="https://app.example.com",
+        days=3,
+        app_url="https://app.example.com",
     )
     assert "ü" in subject and "„Größe“" in body
 
@@ -190,6 +192,7 @@ def fake_relay(*, quit_reply: bytes = b"250 2.0.0 Bye"):
             return
         conn.settimeout(5)
         with conn, conn.makefile("rb") as rfile:
+
             def reply(line: bytes) -> None:
                 conn.sendall(line + b"\r\n")
 
@@ -223,8 +226,12 @@ def fake_relay(*, quit_reply: bytes = b"250 2.0.0 Bye"):
 
 def relay_settings(port: int) -> SimpleNamespace:
     return SimpleNamespace(
-        SMTP_HOST="127.0.0.1", SMTP_PORT=port, SMTP_STARTTLS=False,
-        SMTP_USER="", SMTP_PASSWORD="", SMTP_FROM="noreply@example.com",
+        SMTP_HOST="127.0.0.1",
+        SMTP_PORT=port,
+        SMTP_STARTTLS=False,
+        SMTP_USER="",
+        SMTP_PASSWORD="",
+        SMTP_FROM="noreply@example.com",
     )
 
 
@@ -247,9 +254,7 @@ def test_failed_quit_after_send_does_not_raise_and_closes():
     fake_smtp.close.assert_called()
 
 
-@pytest.mark.parametrize(
-    "error", [smtplib.SMTPServerDisconnected("gone"), ConnectionResetError("reset")]
-)
+@pytest.mark.parametrize("error", [smtplib.SMTPServerDisconnected("gone"), ConnectionResetError("reset")])
 def test_lost_connection_at_quit_does_not_raise(error):
     fake_smtp = _fake_smtp()
     fake_smtp.quit.side_effect = error
@@ -273,7 +278,8 @@ def test_invitation_survives_a_failed_quit():
     with patch("app.services.email.settings", _smtp_settings()):
         with patch("app.services.email.smtplib.SMTP", return_value=fake_smtp):
             send_invitation_email(
-                to_email="new@example.com", invite_url="https://app.example.com/invite/tw_inv_q",
+                to_email="new@example.com",
+                invite_url="https://app.example.com/invite/tw_inv_q",
             )
 
     fake_smtp.send_message.assert_called_once()

@@ -5,6 +5,7 @@ no success showed requests=1 (a stale series) and errors=2 — more errors than
 requests — and the alert rule had to use requests + errors as its denominator.
 The alert and dashboard in transcription-whisper-ansible change with this.
 """
+
 import pytest
 from fastapi import HTTPException
 from prometheus_client import REGISTRY
@@ -14,9 +15,13 @@ from app.metrics import measure_llm_operation
 
 
 def _value(name, operation):
-    return REGISTRY.get_sample_value(
-        name, {"provider": settings.LLM_PROVIDER, "model": settings.LLM_MODEL, "operation": operation},
-    ) or 0.0
+    return (
+        REGISTRY.get_sample_value(
+            name,
+            {"provider": settings.LLM_PROVIDER, "model": settings.LLM_MODEL, "operation": operation},
+        )
+        or 0.0
+    )
 
 
 @pytest.mark.asyncio

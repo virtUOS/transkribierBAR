@@ -9,6 +9,7 @@ that multiplies rather than adds: at a 600s timeout it would be
 The app's retry is the one to keep: it re-validates the utterance count, which
 the SDK's blind re-send does not.
 """
+
 from app.config import settings
 from app.services.llm.base import CHUNK_ERROR_RETRIES, CHUNK_COUNT_RETRIES
 
@@ -25,7 +26,4 @@ def test_worst_case_for_one_chunk_stays_bounded():
     sdk_attempts = settings.LLM_MAX_RETRIES + 1
     app_attempts = max(CHUNK_ERROR_RETRIES, CHUNK_COUNT_RETRIES) + 1
     worst = settings.LLM_TIMEOUT * sdk_attempts * app_attempts
-    assert worst <= 1800, (
-        f"worst case per chunk is {worst}s ({worst/60:.0f} min); "
-        "keep it under 30 minutes"
-    )
+    assert worst <= 1800, f"worst case per chunk is {worst}s ({worst / 60:.0f} min); keep it under 30 minutes"

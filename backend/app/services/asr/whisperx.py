@@ -136,8 +136,11 @@ class WhisperXBackend(ASRBackend):
         ]
         text = payload.get("text") or " ".join(u.text for u in utterances)
         return TranscriptionResult(
-            id="", status="completed", utterances=utterances,
-            text=text, language=payload.get("language"),
+            id="",
+            status="completed",
+            utterances=utterances,
+            text=text,
+            language=payload.get("language"),
         )
 
     async def _call_whisperx(self, file_path: str, ts: TranscriptionSettings) -> TranscriptionResult:

@@ -113,9 +113,7 @@ class Settings:
     API_TOKEN_DEFAULT_EXPIRY_DAYS: int = int(os.getenv("API_TOKEN_DEFAULT_EXPIRY_DAYS", "90"))
 
     INVITATION_MODE: bool = os.getenv("INVITATION_MODE", "false").lower() in ("true", "1", "yes")
-    ADMIN_EMAILS: list[str] = [
-        e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()
-    ]
+    ADMIN_EMAILS: list[str] = [e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()]
     INVITATION_EXPIRY_DAYS: int = int(os.getenv("INVITATION_EXPIRY_DAYS", "7"))
 
     KEYCLOAK_ADMIN_URL: str = os.getenv("KEYCLOAK_ADMIN_URL", "")
@@ -138,8 +136,7 @@ class Settings:
         # CreateApiTokenRequest, so an out-of-range value would reach every token.
         if not 1 <= self.API_TOKEN_DEFAULT_EXPIRY_DAYS <= 365:
             raise ValueError(
-                "API_TOKEN_DEFAULT_EXPIRY_DAYS must be between 1 and 365, got "
-                f"{self.API_TOKEN_DEFAULT_EXPIRY_DAYS}"
+                f"API_TOKEN_DEFAULT_EXPIRY_DAYS must be between 1 and 365, got {self.API_TOKEN_DEFAULT_EXPIRY_DAYS}"
             )
 
     @property

@@ -260,6 +260,7 @@ async def test_config_has_privacy_notice(monkeypatch):
 
 # --- routing against a real static directory (SPA catch-all + /handbuch/static mount) ---
 
+
 @pytest.fixture
 def real_static_app(tmp_path, monkeypatch):
     import importlib
@@ -311,9 +312,18 @@ async def raw_get(asgi_app, path: str, headers_out: dict | None = None):
             chunks.append(msg.get("body", b""))
 
     scope = {
-        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
-        "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"",
-        "root_path": "", "headers": [(b"host", b"test")], "client": ("t", 1), "server": ("t", 80),
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"host", b"test")],
+        "client": ("t", 1),
+        "server": ("t", 80),
     }
     await asgi_app(scope, receive, send)
     return sent["status"], b"".join(chunks).decode("utf-8", "replace")

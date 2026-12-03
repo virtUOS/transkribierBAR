@@ -1,18 +1,37 @@
 import json
 
 LANGUAGE_NAMES = {
-    "de": "German", "en": "English", "fr": "French", "es": "Spanish",
-    "it": "Italian", "pt": "Portuguese", "nl": "Dutch", "pl": "Polish",
-    "ru": "Russian", "zh": "Chinese", "ja": "Japanese", "ko": "Korean",
-    "ar": "Arabic", "hi": "Hindi", "tr": "Turkish", "sv": "Swedish",
-    "da": "Danish", "fi": "Finnish", "el": "Greek", "he": "Hebrew",
-    "hu": "Hungarian", "cs": "Czech", "ro": "Romanian", "uk": "Ukrainian",
+    "de": "German",
+    "en": "English",
+    "fr": "French",
+    "es": "Spanish",
+    "it": "Italian",
+    "pt": "Portuguese",
+    "nl": "Dutch",
+    "pl": "Polish",
+    "ru": "Russian",
+    "zh": "Chinese",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "ar": "Arabic",
+    "hi": "Hindi",
+    "tr": "Turkish",
+    "sv": "Swedish",
+    "da": "Danish",
+    "fi": "Finnish",
+    "el": "Greek",
+    "he": "Hebrew",
+    "hu": "Hungarian",
+    "cs": "Czech",
+    "ro": "Romanian",
+    "uk": "Ukrainian",
 }
 
 
 def _language_name(code: str) -> str:
     """Convert ISO language code to full name for LLM prompts."""
     return LANGUAGE_NAMES.get(code, code)
+
 
 SUMMARY_SCHEMA = {
     "type": "object",
@@ -45,6 +64,7 @@ Use speaker names when available.
 
 Do not include any text outside the JSON object."""
 
+
 def build_system_prompt(chapter_hints: list | None = None, language: str | None = None) -> str:
     if language:
         language_instruction = f"Respond in {_language_name(language)}.\n"
@@ -63,7 +83,10 @@ def build_system_prompt(chapter_hints: list | None = None, language: str | None 
             if hint.description:
                 parts.append(f'Description: "{hint.description}"')
             hint_lines.append(f"{i}. {' — '.join(parts)}")
-        prompt += "\n\nThe user has provided the following chapter guidelines. Use these to guide your chapter segmentation. Match each hint to the relevant portion of the transcript. If a hint does not match any content in the recording, still include it as a chapter with start_time and end_time both set to 0, and explain in the summary field that this topic was not covered in the recording.\n\n" + "\n".join(hint_lines)
+        prompt += (
+            "\n\nThe user has provided the following chapter guidelines. Use these to guide your chapter segmentation. Match each hint to the relevant portion of the transcript. If a hint does not match any content in the recording, still include it as a chapter with start_time and end_time both set to 0, and explain in the summary field that this topic was not covered in the recording.\n\n"
+            + "\n".join(hint_lines)
+        )
     return prompt
 
 
@@ -135,7 +158,9 @@ The following chapter guidelines were provided by the user. Ensure each guidelin
 Consolidate these into a single summary with unified chapters. {language_instruction}Respond ONLY with valid JSON matching the schema."""
 
 
-def build_consolidation_prompt(chunk_summaries: str, chapter_hints: list | None = None, language: str | None = None) -> str:
+def build_consolidation_prompt(
+    chunk_summaries: str, chapter_hints: list | None = None, language: str | None = None
+) -> str:
     if language:
         language_instruction = f"Respond in {_language_name(language)}. "
     else:
@@ -244,7 +269,9 @@ def build_protocol_system_prompt(language: str | None = None) -> str:
 def build_protocol_user_prompt(transcript: str, summary_context: str | None = None) -> str:
     prompt = f"Generate a meeting protocol from the following transcript:\n\n{transcript}"
     if summary_context:
-        prompt += f"\n\nFor reference, here is an existing summary with chapters for this transcript:\n\n{summary_context}"
+        prompt += (
+            f"\n\nFor reference, here is an existing summary with chapters for this transcript:\n\n{summary_context}"
+        )
     return prompt
 
 
@@ -356,7 +383,8 @@ def chunk_utterances_for_refinement(
     # Refinement returns every utterance rewritten, so output size — and
     # therefore latency — scales with the chunk. At roughly 178 tok/s a
     # 50-utterance chunk takes about 79s; 200 needed over 300s and timed out.
-    utterances: list[dict], max_utterances: int = 50
+    utterances: list[dict],
+    max_utterances: int = 50,
 ) -> list[list[dict]]:
     return [utterances[a:b] for a, b in chunk_ranges(len(utterances), max_utterances)]
 
@@ -507,9 +535,11 @@ def build_analysis_system_prompt(
             def __missing__(self, key):
                 return ""
 
-        system_prompt = system_prompt.format_map(_Defaults(
-            language_instruction=language_instruction,
-            schema=json.dumps(schema, indent=2),
-        ))
+        system_prompt = system_prompt.format_map(
+            _Defaults(
+                language_instruction=language_instruction,
+                schema=json.dumps(schema, indent=2),
+            )
+        )
 
     return system_prompt, schema

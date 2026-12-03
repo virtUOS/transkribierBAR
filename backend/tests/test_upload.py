@@ -191,8 +191,10 @@ async def test_upload_with_has_video_param():
 async def test_upload_with_has_video_true():
     """Recorder with camera passes has_video=true."""
     transport = ASGITransport(app=app)
-    with patch("app.routers.upload.convert_to_mp3", new_callable=AsyncMock) as mock_convert, \
-         patch("app.routers.upload.has_video_stream", new_callable=AsyncMock) as mock_detect:
+    with (
+        patch("app.routers.upload.convert_to_mp3", new_callable=AsyncMock) as mock_convert,
+        patch("app.routers.upload.has_video_stream", new_callable=AsyncMock) as mock_detect,
+    ):
         mock_convert.return_value = "/tmp/fake.mp3"
         mock_detect.return_value = True
         async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -208,6 +210,7 @@ async def test_upload_with_has_video_true():
 @pytest.mark.asyncio
 async def test_failed_conversion_removes_upload(tmp_path, monkeypatch):
     from app.routers.upload import settings
+
     monkeypatch.setattr(settings, "TEMP_PATH", str(tmp_path / "media"))
     transport = ASGITransport(app=app)
     with patch("app.routers.upload.convert_to_mp3", new_callable=AsyncMock, side_effect=RuntimeError("bad audio")):
@@ -227,6 +230,7 @@ INTRUDER = {"X-Auth-Request-User": "intruder"}
 @pytest.mark.asyncio
 async def test_upload_too_large_is_rejected_and_partial_file_removed(tmp_path, monkeypatch):
     from app.routers.upload import settings
+
     monkeypatch.setattr(settings, "TEMP_PATH", str(tmp_path / "media"))
     monkeypatch.setattr("app.routers.upload.MAX_FILE_SIZE", 10)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -252,6 +256,7 @@ async def _upload(client, name="test.mp3", headers=None):
 
 async def _paths(file_id):
     from app.database import get_db
+
     async with get_db() as db:
         row = await (await db.execute("SELECT file_path, mp3_path FROM files WHERE id = ?", (file_id,))).fetchone()
     return row["file_path"], row["mp3_path"]
@@ -263,7 +268,9 @@ async def test_media_is_scoped_to_owner():
         file_id = await _upload(client)
         assert (await client.get(f"/api/media/{file_id}", headers=INTRUDER)).status_code == 404
         assert (await client.get(f"/api/media/{file_id}/fallback", headers=INTRUDER)).status_code == 404
-        assert (await client.patch(f"/api/files/{file_id}/rename", json={"filename": "x"}, headers=INTRUDER)).status_code == 404
+        assert (
+            await client.patch(f"/api/files/{file_id}/rename", json={"filename": "x"}, headers=INTRUDER)
+        ).status_code == 404
         own = await client.get(f"/api/media/{file_id}")
     assert own.status_code == 200
     assert own.headers["content-type"] == "audio/mpeg"
@@ -293,6 +300,7 @@ async def test_media_fallback_serves_the_mp3_copy():
 @pytest.mark.asyncio
 async def test_media_fallback_404s():
     from app.database import get_db
+
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         assert (await client.get("/api/media/missing/fallback")).status_code == 404
 

@@ -5,6 +5,7 @@ missed). Deleting the refinement on every save would throw away minutes of LLM
 output for a one-word change, so the refinement stays and the client is told
 it predates the current text.
 """
+
 import json
 from unittest.mock import AsyncMock, patch
 
@@ -34,9 +35,16 @@ async def _setup(client, txn_id="stale-test", metadata=None, refined=None):
                (id, user_id, file_id, asr_backend, status, result_json,
                 refined_utterances_json, refinement_metadata_json)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (txn_id, user_id, file_id, "murmurai", "completed", json.dumps(ORIG),
-             json.dumps(refined) if refined is not None else None,
-             json.dumps(metadata) if metadata is not None else None),
+            (
+                txn_id,
+                user_id,
+                file_id,
+                "murmurai",
+                "completed",
+                json.dumps(ORIG),
+                json.dumps(refined) if refined is not None else None,
+                json.dumps(metadata) if metadata is not None else None,
+            ),
         )
         await db.commit()
     return txn_id
@@ -126,13 +134,17 @@ async def test_retry_reports_stale_when_texts_changed_but_the_count_did_not():
     refined = [dict(u) for u in ORIG]
     refined[0]["text"] = "HALLO WELT"
     metadata = {
-        "changed_indices": [0], "changes_summary": "x", "context": None,
-        "failed_ranges": [[1, 2]], "source_hash": hash_utterance_texts(ORIG),
+        "changed_indices": [0],
+        "changes_summary": "x",
+        "context": None,
+        "failed_ranges": [[1, 2]],
+        "source_hash": hash_utterance_texts(ORIG),
     }
     provider = AsyncMock()
     provider.generate_refinement.return_value = LLMRefinementResponse(
         utterances=[Utterance(**ORIG[0]), Utterance(**{**ORIG[1], "text": "WIE GEHT ES EUCH"})],
-        changes_summary="x", failed_ranges=[],
+        changes_summary="x",
+        failed_ranges=[],
     )
     async with _client() as client:
         txn = await _setup(client, metadata=metadata, refined=refined)

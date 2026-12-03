@@ -1,4 +1,5 @@
 """Analysis endpoints: templates, generation paths, CRUD and user scoping."""
+
 import json
 
 import pytest
@@ -18,8 +19,13 @@ def _client(**kwargs):
 
 
 def _summary():
-    return SummaryResult(summary="ok", chapters=[{"title": "c1", "start_time": 0, "end_time": 1, "summary": "s"},
-                                                 {"title": "c2", "start_time": 1, "end_time": 2, "summary": "t"}])
+    return SummaryResult(
+        summary="ok",
+        chapters=[
+            {"title": "c1", "start_time": 0, "end_time": 1, "summary": "s"},
+            {"title": "c2", "start_time": 1, "end_time": 2, "summary": "t"},
+        ],
+    )
 
 
 async def _analysis_count(txn_id):
@@ -81,7 +87,9 @@ async def test_generate_429_while_another_analysis_is_running():
     async with _client() as client:
         await _setup(client, "t-an-busy")
         async with get_db() as db:
-            await db.execute("INSERT INTO analyses (id, transcription_id, analysis_json) VALUES ('ph', 't-an-busy', NULL)")
+            await db.execute(
+                "INSERT INTO analyses (id, transcription_id, analysis_json) VALUES ('ph', 't-an-busy', NULL)"
+            )
             await db.commit()
         provider = AsyncMock()
         with patch("app.routers.analysis.get_llm_provider", return_value=provider):
@@ -115,7 +123,10 @@ async def test_generate_protocol_uses_speaker_mappings():
         await client.put("/api/transcription/t-an-protocol/speakers", json={"mappings": {"A": "Alice"}})
         provider = AsyncMock()
         provider.generate_protocol.return_value = ProtocolResult(
-            title="Meeting", participants=["Alice"], key_points=[], decisions=[],
+            title="Meeting",
+            participants=["Alice"],
+            key_points=[],
+            decisions=[],
             action_items=[{"task": "t", "assignee": "Alice", "timestamp": None}],
         )
         with patch("app.routers.analysis.get_llm_provider", return_value=provider):
@@ -135,10 +146,14 @@ async def test_generate_custom_prompt_goes_through_json_chat():
     async with _client() as client:
         await _setup(client, "t-an-custom")
         chat = AsyncMock(return_value={"bullets": ["one"]})
-        with patch("app.routers.analysis.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.analysis.analysis_json_chat", chat):
-            resp = await client.post("/api/analysis/t-an-custom",
-                                     json={"template": "summary", "custom_prompt": "List bullets", "language": "fr"})
+        with (
+            patch("app.routers.analysis.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.analysis.analysis_json_chat", chat),
+        ):
+            resp = await client.post(
+                "/api/analysis/t-an-custom",
+                json={"template": "summary", "custom_prompt": "List bullets", "language": "fr"},
+            )
         assert resp.status_code == 200
         data = resp.json()
         assert data["bullets"] == ["one"]
@@ -156,9 +171,11 @@ async def test_generate_long_transcript_consolidates_chunks():
     async with _client() as client:
         await _setup(client, "t-an-chunks")
         chat = AsyncMock(side_effect=[{"part": 1}, {"part": 2}, {"merged": True}])
-        with patch("app.routers.analysis.get_llm_provider", return_value=AsyncMock()), \
-             patch("app.routers.analysis.chunk_transcript", return_value=["chunk-one", "chunk-two"]), \
-             patch("app.routers.analysis.analysis_json_chat", chat):
+        with (
+            patch("app.routers.analysis.get_llm_provider", return_value=AsyncMock()),
+            patch("app.routers.analysis.chunk_transcript", return_value=["chunk-one", "chunk-two"]),
+            patch("app.routers.analysis.analysis_json_chat", chat),
+        ):
             resp = await client.post("/api/analysis/t-an-chunks", json={"template": "agenda", "agenda": "1. X"})
     assert resp.status_code == 200
     assert resp.json()["merged"] is True
@@ -188,7 +205,9 @@ async def test_list_excludes_placeholders_and_is_scoped():
         await _setup(client, "t-an-list")
         analysis_id = await _create_summary(client, "t-an-list")
         async with get_db() as db:
-            await db.execute("INSERT INTO analyses (id, transcription_id, analysis_json) VALUES ('ph3', 't-an-list', NULL)")
+            await db.execute(
+                "INSERT INTO analyses (id, transcription_id, analysis_json) VALUES ('ph3', 't-an-list', NULL)"
+            )
             await db.commit()
         own = await client.get("/api/analysis/t-an-list")
         foreign = await client.get("/api/analysis/t-an-list", headers=INTRUDER)
@@ -205,7 +224,9 @@ async def test_get_analysis_404s():
         await _setup(client, "t-an-get")
         analysis_id = await _create_summary(client, "t-an-get")
         async with get_db() as db:
-            await db.execute("INSERT INTO analyses (id, transcription_id, analysis_json) VALUES ('ph4', 't-an-get', NULL)")
+            await db.execute(
+                "INSERT INTO analyses (id, transcription_id, analysis_json) VALUES ('ph4', 't-an-get', NULL)"
+            )
             await db.commit()
         assert (await client.get(f"/api/analysis/t-an-get/{analysis_id}", headers=INTRUDER)).status_code == 404
         assert (await client.get("/api/analysis/t-an-get/missing")).status_code == 404
@@ -279,9 +300,9 @@ async def test_delete_analysis_item_errors():
         await _setup(client, "t-an-item-err")
         analysis_id = await _create_summary(client, "t-an-item-err")
         base = f"/api/analysis/t-an-item-err/{analysis_id}/items"
-        assert (await client.delete(f"{base}/summary/0")).status_code == 400          # not an allowed field
-        assert (await client.delete(f"{base}/key_points/0")).status_code == 400       # allowed, but not in a summary
-        assert (await client.delete(f"{base}/chapters/2")).status_code == 404         # out of range
+        assert (await client.delete(f"{base}/summary/0")).status_code == 400  # not an allowed field
+        assert (await client.delete(f"{base}/key_points/0")).status_code == 400  # allowed, but not in a summary
+        assert (await client.delete(f"{base}/chapters/2")).status_code == 404  # out of range
         assert (await client.delete(f"{base}/chapters/-1")).status_code == 404
         assert (await client.delete(f"{base}/chapters/abc")).status_code == 422
         assert (await client.delete(f"{base}/chapters/0", headers=INTRUDER)).status_code == 404

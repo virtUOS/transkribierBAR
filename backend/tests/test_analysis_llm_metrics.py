@@ -4,6 +4,7 @@ changed to count attempts, so a failed analysis bumped errors but not requests.
 In production one analysis timeout produced errors=1 / requests=0 and the
 failure-ratio alert reported 5.6e7% (errors divided by the clamp floor).
 """
+
 import json
 
 import pytest
@@ -16,15 +17,20 @@ from app.main import app
 
 
 def _value(name):
-    return REGISTRY.get_sample_value(
-        name, {"provider": settings.LLM_PROVIDER, "model": settings.LLM_MODEL, "operation": "analysis"},
-    ) or 0.0
+    return (
+        REGISTRY.get_sample_value(
+            name,
+            {"provider": settings.LLM_PROVIDER, "model": settings.LLM_MODEL, "operation": "analysis"},
+        )
+        or 0.0
+    )
 
 
 async def _setup(client, txn_id):
     upload_resp = await client.post("/api/upload", files={"file": ("t.mp3", b"x", "audio/mpeg")})
     file_id = upload_resp.json()["id"]
     from app.database import get_db
+
     async with get_db() as db:
         row = await (await db.execute("SELECT user_id FROM files WHERE id = ?", (file_id,))).fetchone()
         original = json.dumps([{"start": 0, "end": 1000, "text": "original text", "speaker": "A"}])
@@ -55,13 +61,19 @@ async def test_failed_analysis_counts_a_request_and_an_error():
 @pytest.mark.asyncio
 async def test_successful_analysis_counts_a_request_and_no_error():
     from app.models import SummaryResult
+
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         await _setup(client, "test-analysis-metrics-ok")
         provider = AsyncMock()
-        provider.generate_summary.return_value = SummaryResult(summary="ok", chapters=[], chapter_hints=None, language="en")
-        r0, e0, d0 = (_value("transcription_llm_requests_total"), _value("transcription_llm_errors_total"),
-                      _value("transcription_llm_duration_seconds_count"))
+        provider.generate_summary.return_value = SummaryResult(
+            summary="ok", chapters=[], chapter_hints=None, language="en"
+        )
+        r0, e0, d0 = (
+            _value("transcription_llm_requests_total"),
+            _value("transcription_llm_errors_total"),
+            _value("transcription_llm_duration_seconds_count"),
+        )
         with patch("app.routers.analysis.get_llm_provider", return_value=provider):
             resp = await client.post("/api/analysis/test-analysis-metrics-ok", json={"template": "summary"})
     assert resp.status_code == 200

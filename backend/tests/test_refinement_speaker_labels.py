@@ -3,6 +3,7 @@ a rename reaches the Refined view, exports and translations (issue #215).
 
 Uses a real LLMProvider subclass so router -> generate_refinement ->
 chunked_utterance_call runs end to end."""
+
 import json
 from contextlib import ExitStack
 from unittest.mock import patch
@@ -33,8 +34,7 @@ class _ScriptedLLM(LLMProvider):
             return {"summary": "ok", "chapters": []}
         return {
             "utterances": [
-                {**u, "text": u["text"].upper(), "speaker": self.reply_speaker(u)}
-                for u in json.loads(user)
+                {**u, "text": u["text"].upper(), "speaker": self.reply_speaker(u)} for u in json.loads(user)
             ],
             "changes_summary": "upper-cased",
         }
@@ -68,9 +68,17 @@ async def _setup(client, txn_id, *, original=ORIG, refined=None, metadata=None):
                (id, user_id, file_id, asr_backend, status, language, result_json,
                 refined_utterances_json, refinement_metadata_json)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (txn_id, user_id, file_id, "murmurai", "completed", "de", json.dumps(original),
-             json.dumps(refined) if refined is not None else None,
-             json.dumps(metadata) if metadata is not None else None),
+            (
+                txn_id,
+                user_id,
+                file_id,
+                "murmurai",
+                "completed",
+                "de",
+                json.dumps(original),
+                json.dumps(refined) if refined is not None else None,
+                json.dumps(metadata) if metadata is not None else None,
+            ),
         )
         await db.commit()
     return txn_id
@@ -135,8 +143,7 @@ async def test_rename_after_refinement_reaches_the_refined_utterances():
 @pytest.mark.asyncio
 async def test_retry_sends_and_stores_labels():
     original = [
-        {"start": i * 1000, "end": i * 1000 + 500, "text": f"line {i}",
-         "speaker": f"SPEAKER_0{i % 2}"}
+        {"start": i * 1000, "end": i * 1000 + 500, "text": f"line {i}", "speaker": f"SPEAKER_0{i % 2}"}
         for i in range(4)
     ]
     refined = [dict(u) for u in original]
@@ -185,7 +192,8 @@ async def test_name_equal_to_another_label_is_not_misassigned():
         with _patched(llm):
             assert (await client.post(f"/api/refine/{txn}")).status_code == 200
             resp = await client.post(
-                f"/api/analysis/{txn}", json={"template": "summary", "source": "refined"},
+                f"/api/analysis/{txn}",
+                json={"template": "summary", "source": "refined"},
             )
         assert resp.status_code == 200, resp.text
     prompt = llm.sent["analysis"][0]
@@ -203,7 +211,8 @@ async def test_analysis_from_refined_uses_current_names():
             assert (await client.post(f"/api/refine/{txn}")).status_code == 200
             await _rename(client, txn, {"SPEAKER_00": "Bob"})
             resp = await client.post(
-                f"/api/analysis/{txn}", json={"template": "summary", "source": "refined"},
+                f"/api/analysis/{txn}",
+                json={"template": "summary", "source": "refined"},
             )
         assert resp.status_code == 200, resp.text
     prompt = llm.sent["analysis"][0]
@@ -221,7 +230,8 @@ async def test_translation_from_refined_keeps_labels():
             assert (await client.post(f"/api/refine/{txn}")).status_code == 200
             llm.reply_speaker = lambda u: (u["speaker"] or "").replace("SPEAKER", "SPRECHER")
             resp = await client.post(
-                f"/api/translate/{txn}", json={"target_language": "en", "source": "refined"},
+                f"/api/translate/{txn}",
+                json={"target_language": "en", "source": "refined"},
             )
         assert resp.status_code == 200, resp.text
         got = (await client.get(f"/api/translate/{txn}")).json()["utterances"]

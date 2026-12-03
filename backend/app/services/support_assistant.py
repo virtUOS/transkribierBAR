@@ -1,4 +1,5 @@
 """Support assistant: the user manual corpus and availability check."""
+
 import logging
 import os
 
@@ -64,11 +65,7 @@ def load_corpora(static_dir: str, privacy: bool) -> dict[Lang, str]:
 
 
 def support_assistant_available() -> bool:
-    return bool(
-        settings.ENABLE_SUPPORT_ASSISTANT
-        and settings.LLM_PROVIDER
-        and {"de", "en"} <= CORPORA.keys()
-    )
+    return bool(settings.ENABLE_SUPPORT_ASSISTANT and settings.LLM_PROVIDER and {"de", "en"} <= CORPORA.keys())
 
 
 async def load_situation(user_id: str, transcription_id: str | None) -> dict | None:
@@ -88,11 +85,7 @@ async def load_situation(user_id: str, transcription_id: str | None) -> dict | N
 
 
 def build_system_prompt(lang: Lang, view: str, situation: dict | None) -> str:
-    contact = (
-        f"the support team at {settings.CONTACT_EMAIL}"
-        if settings.CONTACT_EMAIL
-        else "the support team"
-    )
+    contact = f"the support team at {settings.CONTACT_EMAIL}" if settings.CONTACT_EMAIL else "the support team"
     lines = [
         f"- Interface language: {'German' if lang == 'de' else 'English'}",
         f"- Current view: {VIEW_DESCRIPTIONS.get(view, view)}",

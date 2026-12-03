@@ -17,6 +17,7 @@ def _enable_invitation_mode(monkeypatch):
     from app.routers import invitations as inv_router
     from app.services import invitations as inv_service
     from app.services import email as email_service
+
     targets = [
         config_module.settings,
         dep.settings,
@@ -69,15 +70,19 @@ async def test_create_invitation_requires_admin():
 
 @pytest.mark.asyncio
 async def test_create_invitation_happy_path():
-    with patch(
-        "app.routers.invitations.KeycloakAdminClient.create_user",
-        new=AsyncMock(return_value="kc-uuid-1"),
-    ), patch(
-        "app.routers.invitations.KeycloakAdminClient.send_setup_email",
-        new=AsyncMock(return_value=None),
-    ), patch(
-        "app.routers.invitations.send_invitation_email",
-        return_value=None,
+    with (
+        patch(
+            "app.routers.invitations.KeycloakAdminClient.create_user",
+            new=AsyncMock(return_value="kc-uuid-1"),
+        ),
+        patch(
+            "app.routers.invitations.KeycloakAdminClient.send_setup_email",
+            new=AsyncMock(return_value=None),
+        ),
+        patch(
+            "app.routers.invitations.send_invitation_email",
+            return_value=None,
+        ),
     ):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
             resp = await c.post(
@@ -108,6 +113,7 @@ async def test_list_invitations_requires_admin():
 @pytest.mark.asyncio
 async def test_list_invitations_returns_list_for_admin():
     from app.services.invitations import create_invitation
+
     async with get_db() as db:
         await create_invitation(db, email="one@example.com", created_by="admin@example.com")
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
@@ -121,9 +127,12 @@ async def test_list_invitations_returns_list_for_admin():
 @pytest.mark.asyncio
 async def test_revoke_invitation_marks_revoked():
     from app.services.invitations import create_invitation
+
     async with get_db() as db:
         inv = await create_invitation(
-            db, email="victim@example.com", created_by="admin@example.com",
+            db,
+            email="victim@example.com",
+            created_by="admin@example.com",
         )
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
         resp = await c.delete(
@@ -157,9 +166,12 @@ async def test_accept_invitation_unknown_token_returns_404():
 async def test_accept_invitation_expired_returns_410():
     from datetime import datetime, timezone, timedelta
     from app.services.invitations import create_invitation
+
     async with get_db() as db:
         inv = await create_invitation(
-            db, email="e@example.com", created_by="admin@example.com",
+            db,
+            email="e@example.com",
+            created_by="admin@example.com",
         )
         past = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute("UPDATE invitations SET expires_at = ? WHERE id = ?", (past, inv["id"]))
@@ -172,9 +184,12 @@ async def test_accept_invitation_expired_returns_410():
 @pytest.mark.asyncio
 async def test_accept_invitation_revoked_returns_410():
     from app.services.invitations import create_invitation, revoke_invitation
+
     async with get_db() as db:
         inv = await create_invitation(
-            db, email="rv@example.com", created_by="admin@example.com",
+            db,
+            email="rv@example.com",
+            created_by="admin@example.com",
         )
         await revoke_invitation(db, invitation_id=inv["id"])
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
@@ -185,9 +200,12 @@ async def test_accept_invitation_revoked_returns_410():
 @pytest.mark.asyncio
 async def test_accept_invitation_valid_returns_redirect_url():
     from app.services.invitations import create_invitation
+
     async with get_db() as db:
         inv = await create_invitation(
-            db, email="valid@example.com", created_by="admin@example.com",
+            db,
+            email="valid@example.com",
+            created_by="admin@example.com",
         )
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
         resp = await c.post("/api/invitations/accept", json={"token": inv["token"]})
@@ -200,17 +218,22 @@ async def test_accept_invitation_valid_returns_redirect_url():
 @pytest.mark.asyncio
 async def test_create_invitation_duplicate_returns_409():
     from app.services.invitations import create_invitation
+
     async with get_db() as db:
         await create_invitation(db, email="dup@example.com", created_by="admin@example.com")
-    with patch(
-        "app.routers.invitations.KeycloakAdminClient.create_user",
-        new=AsyncMock(return_value="kc-uuid-dup"),
-    ), patch(
-        "app.routers.invitations.KeycloakAdminClient.send_setup_email",
-        new=AsyncMock(return_value=None),
-    ), patch(
-        "app.routers.invitations.send_invitation_email",
-        return_value=None,
+    with (
+        patch(
+            "app.routers.invitations.KeycloakAdminClient.create_user",
+            new=AsyncMock(return_value="kc-uuid-dup"),
+        ),
+        patch(
+            "app.routers.invitations.KeycloakAdminClient.send_setup_email",
+            new=AsyncMock(return_value=None),
+        ),
+        patch(
+            "app.routers.invitations.send_invitation_email",
+            return_value=None,
+        ),
     ):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
             resp = await c.post(
@@ -224,15 +247,20 @@ async def test_create_invitation_duplicate_returns_409():
 @pytest.mark.asyncio
 async def test_smtp_failure_rolls_back_invitation():
     import smtplib
-    with patch(
-        "app.routers.invitations.KeycloakAdminClient.create_user",
-        new=AsyncMock(return_value="kc-uuid-smtp"),
-    ), patch(
-        "app.routers.invitations.KeycloakAdminClient.send_setup_email",
-        new=AsyncMock(return_value=None),
-    ), patch(
-        "app.routers.invitations.send_invitation_email",
-        side_effect=smtplib.SMTPException("boom"),
+
+    with (
+        patch(
+            "app.routers.invitations.KeycloakAdminClient.create_user",
+            new=AsyncMock(return_value="kc-uuid-smtp"),
+        ),
+        patch(
+            "app.routers.invitations.KeycloakAdminClient.send_setup_email",
+            new=AsyncMock(return_value=None),
+        ),
+        patch(
+            "app.routers.invitations.send_invitation_email",
+            side_effect=smtplib.SMTPException("boom"),
+        ),
     ):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
             resp = await c.post(
@@ -243,7 +271,5 @@ async def test_smtp_failure_rolls_back_invitation():
     assert resp.status_code == 503
     # DB row must have been rolled back so a retry would not hit 409.
     async with get_db() as db:
-        cursor = await db.execute(
-            "SELECT id FROM invitations WHERE email = ?", ("smtpfail@example.com",)
-        )
+        cursor = await db.execute("SELECT id FROM invitations WHERE email = ?", ("smtpfail@example.com",))
         assert await cursor.fetchone() is None

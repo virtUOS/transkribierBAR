@@ -11,8 +11,17 @@ asr_semaphore = asyncio.Semaphore(settings.ASR_MAX_CONCURRENT)
 
 
 class TranscriptionSettings:
-    def __init__(self, language=None, model="base", min_speakers=0, max_speakers=0, initial_prompt=None, hotwords=None,
-                 job_timeout=None, request_id=None):
+    def __init__(
+        self,
+        language=None,
+        model="base",
+        min_speakers=0,
+        max_speakers=0,
+        initial_prompt=None,
+        hotwords=None,
+        job_timeout=None,
+        request_id=None,
+    ):
         self.language = language
         self.model = model
         self.min_speakers = min_speakers

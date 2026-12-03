@@ -13,8 +13,11 @@ from app.metrics import (
     invitations_revoked_total,
 )
 from app.models import (
-    InvitationAcceptRequest, InvitationAcceptResponse,
-    InvitationCreate, InvitationCreated, InvitationListItem,
+    InvitationAcceptRequest,
+    InvitationAcceptResponse,
+    InvitationCreate,
+    InvitationCreated,
+    InvitationListItem,
     UserInfo,
 )
 from app.services.email import send_invitation_email, EmailConfigError
@@ -24,11 +27,15 @@ from app.services.idp_admin import (
     build_default_client,
 )
 from app.services.invitations import (
-    create_invitation, list_invitations, revoke_invitation,
+    create_invitation,
+    list_invitations,
+    revoke_invitation,
     resolve_invitation_token,
     DuplicatePendingInvitationError,
-    InvitationNotFoundError, InvitationExpiredError,
-    InvitationRevokedError, InvitationAlreadyAcceptedError,
+    InvitationNotFoundError,
+    InvitationExpiredError,
+    InvitationRevokedError,
+    InvitationAlreadyAcceptedError,
 )
 
 
@@ -64,7 +71,9 @@ async def post_invitation(
     async with get_db() as db:
         try:
             inv = await create_invitation(
-                db, email=req.email, created_by=admin.email or admin.id,
+                db,
+                email=req.email,
+                created_by=admin.email or admin.id,
             )
         except DuplicatePendingInvitationError as e:
             raise HTTPException(status_code=409, detail=str(e))

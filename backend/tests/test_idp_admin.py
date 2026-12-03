@@ -72,9 +72,9 @@ async def test_execute_actions_email_posts_required_actions():
     respx.post("https://kc.example.com/realms/master/protocol/openid-connect/token").mock(
         return_value=Response(200, json={"access_token": "tok-123", "expires_in": 60})
     )
-    route = respx.put(
-        "https://kc.example.com/admin/realms/app/users/abc-uuid/execute-actions-email"
-    ).mock(return_value=Response(204))
+    route = respx.put("https://kc.example.com/admin/realms/app/users/abc-uuid/execute-actions-email").mock(
+        return_value=Response(204)
+    )
     client = KeycloakAdminClient(
         base_url="https://kc.example.com",
         admin_realm="master",
@@ -90,6 +90,7 @@ async def test_execute_actions_email_posts_required_actions():
     assert route.called
     req = route.calls.last.request
     import json as _json
+
     body = _json.loads(req.content)
     assert body == ["UPDATE_PASSWORD", "VERIFY_EMAIL"]
 
@@ -98,9 +99,10 @@ async def test_execute_actions_email_posts_required_actions():
 @respx.mock
 async def test_acquire_admin_token_wraps_connect_error():
     import httpx
-    respx.post(
-        "https://kc.example.com/realms/master/protocol/openid-connect/token"
-    ).mock(side_effect=httpx.ConnectError("boom"))
+
+    respx.post("https://kc.example.com/realms/master/protocol/openid-connect/token").mock(
+        side_effect=httpx.ConnectError("boom")
+    )
     client = KeycloakAdminClient(
         base_url="https://kc.example.com",
         admin_realm="master",
@@ -116,9 +118,9 @@ async def test_acquire_admin_token_wraps_connect_error():
 @pytest.mark.asyncio
 @respx.mock
 async def test_acquire_admin_token_wraps_malformed_json():
-    respx.post(
-        "https://kc.example.com/realms/master/protocol/openid-connect/token"
-    ).mock(return_value=Response(200, text="not json"))
+    respx.post("https://kc.example.com/realms/master/protocol/openid-connect/token").mock(
+        return_value=Response(200, text="not json")
+    )
     client = KeycloakAdminClient(
         base_url="https://kc.example.com",
         admin_realm="master",
@@ -137,8 +139,11 @@ EMAIL_URL = "https://kc.example.com/admin/realms/app/users/abc-uuid/execute-acti
 
 def _client():
     return KeycloakAdminClient(
-        base_url="https://kc.example.com/", admin_realm="master", target_realm="app",
-        client_id="admin-cli", client_secret="s3cret",
+        base_url="https://kc.example.com/",
+        admin_realm="master",
+        target_realm="app",
+        client_id="admin-cli",
+        client_secret="s3cret",
     )
 
 
@@ -158,10 +163,12 @@ async def test_admin_token_is_cached_until_near_expiry():
 @pytest.mark.asyncio
 @respx.mock
 async def test_admin_token_refetched_when_about_to_expire():
-    route = respx.post(TOKEN_URL).mock(side_effect=[
-        Response(200, json={"access_token": "tok-1", "expires_in": 5}),  # inside the 10s safety margin
-        Response(200, json={"access_token": "tok-2", "expires_in": 300}),
-    ])
+    route = respx.post(TOKEN_URL).mock(
+        side_effect=[
+            Response(200, json={"access_token": "tok-1", "expires_in": 5}),  # inside the 10s safety margin
+            Response(200, json={"access_token": "tok-2", "expires_in": 300}),
+        ]
+    )
     client = _client()
     assert await client._get_admin_token() == "tok-1"
     assert await client._get_admin_token() == "tok-2"
@@ -193,8 +200,12 @@ async def test_create_user_sends_unverified_user_with_bearer_token():
     req = route.calls.last.request
     assert req.headers["Authorization"] == "Bearer tok-1"
     import json as _json
+
     assert _json.loads(req.content) == {
-        "email": "x@example.com", "username": "x@example.com", "enabled": True, "emailVerified": False,
+        "email": "x@example.com",
+        "username": "x@example.com",
+        "enabled": True,
+        "emailVerified": False,
     }
 
 
@@ -220,6 +231,7 @@ async def test_create_user_without_location_raises():
 @respx.mock
 async def test_create_user_wraps_transport_error():
     import httpx
+
     respx.post(TOKEN_URL).mock(return_value=Response(200, json={"access_token": "t", "expires_in": 60}))
     respx.post(USERS_URL).mock(side_effect=httpx.ReadTimeout("slow"))
     with pytest.raises(KeycloakAdminError, match="ReadTimeout"):
@@ -260,6 +272,7 @@ async def test_send_setup_email_failure_status_raises():
 @respx.mock
 async def test_send_setup_email_wraps_transport_error():
     import httpx
+
     respx.post(TOKEN_URL).mock(return_value=Response(200, json={"access_token": "t", "expires_in": 60}))
     respx.put(EMAIL_URL).mock(side_effect=httpx.ConnectError("refused"))
     with pytest.raises(KeycloakAdminError, match="ConnectError"):
@@ -269,6 +282,7 @@ async def test_send_setup_email_wraps_transport_error():
 def test_build_default_client_depends_on_admin_url(monkeypatch):
     from app.config import settings
     from app.services.idp_admin import build_default_client
+
     monkeypatch.setattr(settings, "KEYCLOAK_ADMIN_URL", "")
     assert build_default_client() is None
     monkeypatch.setattr(settings, "KEYCLOAK_ADMIN_URL", "https://kc.example.com")
