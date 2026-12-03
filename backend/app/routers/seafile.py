@@ -4,8 +4,22 @@ from fastapi.responses import JSONResponse, Response
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_current_user, get_session_user
-from app.models import SeafileConnectionRequest, SeafileConnectionResponse, UserInfo
+from app.models import (
+    SeafileConnectionRequest,
+    SeafileConnectionResponse,
+    SeafileExportResponse,
+    SeafileSaveRequest,
+    UserInfo,
+)
 from app.services.seafile_client import SeafileClient, SeafileError
+from app.services.seafile_export import (
+    MAX_FILES,
+    MAX_TEXT_BYTES,
+    TextFile,
+    check_manual_files,
+    get_export,
+    start_save,
+)
 from app.services.seafile_store import (
     SeafileConnection,
     delete_connection,
@@ -113,3 +127,45 @@ async def delete_seafile_connection(user: UserInfo = Depends(get_session_user)):
         if not await delete_connection(db, user.id):
             raise HTTPException(status_code=404, detail="No Seafile library is connected.")
     return Response(status_code=204)
+
+
+_FILE_MESSAGES = {
+    "seafile_invalid_file": "Only .txt, .srt, .vtt, .json and .md files can be saved.",
+    "seafile_too_large": f"At most {MAX_FILES} files and {MAX_TEXT_BYTES // (1024 * 1024)} MB can be saved at once.",
+}
+
+
+@router.get("/api/seafile/transcriptions/{transcription_id}", response_model=SeafileExportResponse)
+async def get_seafile_export(transcription_id: str, user: UserInfo = Depends(get_current_user)):
+    async with get_db() as db:
+        export = await get_export(db, transcription_id, user.id)
+    if export is None:
+        raise HTTPException(status_code=404, detail="Transcription not found")
+    return SeafileExportResponse(**export)
+
+
+@router.post(
+    "/api/seafile/transcriptions/{transcription_id}/save", status_code=202, response_model=SeafileExportResponse
+)
+async def save_to_seafile(transcription_id: str, body: SeafileSaveRequest, user: UserInfo = Depends(get_current_user)):
+    async with get_db() as db:
+        cursor = await db.execute(
+            "SELECT 1 FROM transcriptions WHERE id = ? AND user_id = ? AND status = 'completed'",
+            (transcription_id, user.id),
+        )
+        if await cursor.fetchone() is None:
+            raise HTTPException(status_code=404, detail="Transcription not found")
+        conn = await get_connection(db, user.id)
+    if conn is None:
+        return _coded(409, "No Seafile library is connected.", "seafile_not_connected")
+    try:
+        files = check_manual_files([TextFile(f.name, f.content) for f in body.files])
+    except ValueError as err:
+        code = str(err)
+        return _coded(422, _FILE_MESSAGES[code], code)
+    if not await start_save(transcription_id, user.id, "manual", files):
+        return _coded(409, "This transcription is being saved already.", "seafile_save_in_progress")
+    async with get_db() as db:
+        export = await get_export(db, transcription_id, user.id)
+    # "saving", or what the save reached meanwhile; None only if the transcription was just deleted.
+    return SeafileExportResponse(**(export or {"status": "saving"}))

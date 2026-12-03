@@ -63,8 +63,9 @@ from app.services.api_tokens import resolve_token
 from app.services.asr import get_asr_backend
 from app.services.asr.base import TranscriptionSettings, asr_semaphore
 from app.services.audio import ensure_clean_asr_copy, get_media_duration
-from app.services.formats import generate_srt, generate_txt, generate_vtt
+from app.services.formats import generate_json, generate_srt, generate_txt, generate_vtt
 from app.services.prompt_budget import PROMPT_TOKEN_LIMIT, prompt_tokens
+from app.services.seafile_export import schedule_auto_save
 
 router = APIRouter()
 
@@ -341,6 +342,13 @@ async def _run_transcription(
         except Exception as e:
             logging.warning("Title generation failed for %s: %s", transcription_id, e)
 
+        # After the title, which names the folder. Only spawns a task: a save can
+        # never fail, delay or change the transcription.
+        try:
+            schedule_auto_save(transcription_id)
+        except Exception as e:
+            logging.warning("Seafile auto-save of %s was not scheduled: %s", transcription_id, type(e).__name__)
+
     except asyncio.CancelledError:
         # Deleted while running: the row is gone and the endpoint handled the
         # files. Shutdown: the row stays 'processing'; the next start's
@@ -463,10 +471,7 @@ async def export_transcription(transcription_id: str, format_type: str, user: Us
         content = generate_txt(utterances, speaker_map)
         media_type = "text/plain"
     else:
-        content = json.dumps(
-            [{**u.model_dump(), "speaker": speaker_map.get(u.speaker, u.speaker)} for u in utterances],
-            indent=2,
-        )
+        content = generate_json(utterances, speaker_map)
         media_type = "application/json"
 
     inc(downloads_total, format_type)

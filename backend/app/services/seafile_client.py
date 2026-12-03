@@ -151,13 +151,20 @@ class SeafileClient:
 
     async def _post_file(self, folder: str, filename: str, content: Any) -> None:
         url = await self._upload_url(folder)
-        await self._request(
-            "POST",
-            url,
-            auth=False,
-            data={"parent_dir": folder, "replace": "1"},
-            files={"file": (filename, content)},
-        )
+        try:
+            await self._request(
+                "POST",
+                url,
+                auth=False,
+                data={"parent_dir": folder, "replace": "1"},
+                files={"file": (filename, content)},
+            )
+        except SeafileError as err:
+            # The link's own access token authorizes this request, not the library
+            # token: a refusal (say, an expired link) must not read as a revoked token.
+            if err.code == "unauthorized":
+                raise SeafileError("failed", err.status) from None
+            raise
 
     async def upload_bytes(self, folder: str, filename: str, data: bytes) -> None:
         await self._post_file(folder, filename, data)

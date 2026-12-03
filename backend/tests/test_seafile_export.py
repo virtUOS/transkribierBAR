@@ -1,0 +1,767 @@
+import asyncio
+import json
+import logging
+import sqlite3
+from email.parser import BytesParser
+from email.policy import default as default_policy
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import httpx
+import pytest
+import pytest_asyncio
+import respx
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
+from prometheus_client import REGISTRY
+
+import app.main as main_module
+import app.routers.transcription as transcription_module
+from app import database
+from app.database import get_db
+from app.main import app
+from app.models import TranscriptionResult, TranscriptionStatus, Utterance
+from app.models import TranscriptionSettings as TranscriptionSettingsModel
+from app.routers import seafile as seafile_router
+from app.services import seafile_export, seafile_store
+from app.services.seafile_export import (
+    MAX_FILES,
+    TextFile,
+    check_manual_files,
+    mark_interrupted_saves,
+    safe_name,
+    schedule_auto_save,
+    transcription_folder,
+)
+
+BASE = "https://seafile.test"
+API = f"{BASE}/api/v2.1/via-repo-token"
+UPLOAD = f"{BASE}/seafhttp/upload-api/up-1"
+TOKEN = "lib-token-secret-xyz"
+ALICE = {"X-Auth-Request-User": "alice", "X-Auth-Request-Email": "alice@example.com"}
+BOB = {"X-Auth-Request-User": "bob", "X-Auth-Request-Email": "bob@example.com"}
+FOLDER = "/transkribierBAR/2026-12-03 Title"
+UTTERANCES = [
+    {"start": 0, "end": 1500, "text": "Hello", "speaker": "SPEAKER_00"},
+    {"start": 1500, "end": 3000, "text": "Hi", "speaker": "SPEAKER_01"},
+]
+
+
+@pytest.fixture(autouse=True)
+def seafile_on(monkeypatch):
+    for mod in (seafile_router, seafile_store, seafile_export):
+        monkeypatch.setattr(mod.settings, "ENABLE_SEAFILE", True)
+        monkeypatch.setattr(mod.settings, "SEAFILE_URL", BASE)
+    monkeypatch.setattr(seafile_store.settings, "SEAFILE_TOKEN_KEY", Fernet.generate_key().decode())
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def users():
+    async with get_db() as db:
+        for uid in ("alice", "bob"):
+            await db.execute("INSERT INTO users (id, email) VALUES (?, ?)", (uid, f"{uid}@example.com"))
+        await db.commit()
+
+
+@pytest.fixture
+def recording(tmp_path):
+    path = tmp_path / "upload-talk.mp3"
+    path.write_bytes(b"ID3-recording")
+    return str(path)
+
+
+def _client():
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+
+async def _seed(
+    txn_id="t1", *, user_id="alice", title="Title", filename="talk.mp3", file_path=None, status="completed"
+):
+    async with get_db() as db:
+        await db.execute(
+            "INSERT INTO files (id, user_id, original_filename, file_path, media_type, file_size, expires_at) "
+            "VALUES (?, ?, ?, ?, 'mp3', 1, '2999-01-01 00:00:00')",
+            (f"file-{txn_id}", user_id, filename, file_path),
+        )
+        await db.execute(
+            "INSERT INTO transcriptions (id, user_id, file_id, asr_backend, status, language, result_json, title, "
+            "created_at, completed_at) VALUES (?, ?, ?, 'murmurai', ?, 'en', ?, ?, '2026-12-03 10:11:12', ?)",
+            (
+                txn_id,
+                user_id,
+                f"file-{txn_id}",
+                status,
+                json.dumps(UTTERANCES) if status == "completed" else None,
+                title,
+                "2026-12-03T10:20:00+00:00" if status == "completed" else None,
+            ),
+        )
+        await db.execute(
+            "INSERT INTO speaker_mappings (transcription_id, original_label, custom_name) "
+            "VALUES (?, 'SPEAKER_00', 'Ada')",
+            (txn_id,),
+        )
+        await db.commit()
+
+
+async def _connect(user_id="alice", *, formats=("txt", "srt"), include_audio=True, auto_save=True):
+    async with get_db() as db:
+        await seafile_store.save_connection(
+            db,
+            user_id,
+            token=TOKEN,
+            repo_id="r1",
+            repo_name="Audio",
+            folder="/transkribierBAR",
+            formats=formats,
+            include_audio=include_audio,
+            auto_save=auto_save,
+        )
+
+
+async def _export(txn_id="t1"):
+    async with get_db() as db:
+        cursor = await db.execute("SELECT * FROM seafile_exports WHERE transcription_id = ?", (txn_id,))
+        return await cursor.fetchone()
+
+
+async def _connection_error(user_id="alice"):
+    async with get_db() as db:
+        cursor = await db.execute("SELECT error_code FROM seafile_connections WHERE user_id = ?", (user_id,))
+        return (await cursor.fetchone())["error_code"]
+
+
+async def _drain():
+    """Wait for every scheduled auto-save and every running save."""
+    while seafile_export._scheduled or seafile_export._running_saves:
+        await asyncio.gather(*seafile_export._scheduled, *seafile_export._running_saves.values())
+        await asyncio.sleep(0)
+
+
+def _saves(trigger, result):
+    return REGISTRY.get_sample_value("transcription_seafile_saves_total", {"trigger": trigger, "result": result}) or 0.0
+
+
+def _multipart(request: httpx.Request) -> tuple[str, str, bytes]:
+    raw = b"Content-Type: " + request.headers["content-type"].encode() + b"\r\n\r\n" + request.content
+    fields = {}
+    for part in BytesParser(policy=default_policy).parsebytes(raw).iter_parts():
+        fields[part.get_param("name", header="content-disposition")] = (
+            part.get_filename(),
+            part.get_payload(decode=True),
+        )
+    return fields["parent_dir"][1].decode(), fields["file"][0], fields["file"][1]
+
+
+class FakeSeafile:
+    """One library behind the via-repo-token API, renaming on mkdir of an existing name like Seahub."""
+
+    def __init__(self):
+        self.dirs = {"/", "/transkribierBAR"}
+        self.files: dict[str, bytes] = {}
+        self.uploads: list[str] = []
+        self.gate: asyncio.Event | None = None
+
+    def install(self, m):
+        m.get(f"{API}/dir/").mock(side_effect=self._list)
+        m.post(f"{API}/dir/").mock(side_effect=self._mkdir)
+        m.get(f"{API}/upload-link/").mock(side_effect=self._link)
+        m.post(UPLOAD).mock(side_effect=self._upload)
+        return self
+
+    def _children(self, path):
+        prefix = path.rstrip("/") + "/"
+        return {
+            p[len(prefix) :]
+            for p in (*self.dirs, *self.files)
+            if p != path and p.startswith(prefix) and "/" not in p[len(prefix) :]
+        }
+
+    async def _list(self, request):
+        if self.gate is not None:
+            await self.gate.wait()
+        assert request.headers["authorization"] == f"Token {TOKEN}"
+        path = request.url.params["path"]
+        if path not in self.dirs:
+            return httpx.Response(404, json={"error_msg": "Folder not found."})
+        names = sorted(self._children(path))
+        return httpx.Response(200, json={"user_perm": "rw", "dirent_list": [{"name": n} for n in names]})
+
+    async def _mkdir(self, request):
+        path = request.url.params["path"]
+        if (path.rsplit("/", 1)[0] or "/") not in self.dirs:
+            return httpx.Response(404)
+        if path in self.dirs:
+            path += " (1)"
+        self.dirs.add(path)
+        return httpx.Response(201, json={})
+
+    async def _link(self, request):
+        return httpx.Response(200, json=f"{UPLOAD}?replace=1")
+
+    async def _upload(self, request):
+        assert "authorization" not in request.headers
+        parent, name, data = _multipart(request)
+        path = f"{parent.rstrip('/')}/{name}"
+        self.files[path] = data
+        self.uploads.append(path)
+        return httpx.Response(200, json=[{"name": name}])
+
+
+# --- names -----------------------------------------------------------------
+
+
+def test_safe_name_replaces_slashes_and_control_characters():
+    assert safe_name('a/b\\c:d*e?f"g<h>i|j') == "a_b_c_d_e_f_g_h_i_j"
+    assert safe_name("line\nbreak\x00\x7f\x9f") == "line_break___"
+    assert safe_name("many   spaces  here") == "many spaces here"
+
+
+def test_safe_name_drops_emoji_and_dots():
+    assert safe_name("🎙 Interview 🎉 ...") == "Interview"
+    assert safe_name("..hidden..") == "hidden"
+    assert safe_name("a..b.txt") == "a..b.txt"
+
+
+def test_safe_name_cuts_long_names():
+    assert safe_name("x" * 300) == "x" * 150
+    assert safe_name("y" * 149 + " z") == "y" * 149
+    assert safe_name("abcdef", max_len=3) == "abc"
+
+
+def test_safe_name_falls_back():
+    for name in ("..", "///", "🎙", "", "  . "):
+        assert safe_name(name) == "transcription"
+    assert safe_name("..", fallback="recording") == "recording"
+
+
+def test_transcription_folder_uses_title_then_file_stem():
+    created = "2026-12-03 10:11:12"
+    assert (
+        transcription_folder("/base", created, "Weekly: sync/plan", "talk.mp3") == "/base/2026-12-03 Weekly_ sync_plan"
+    )
+    assert transcription_folder("/base", created, None, "talk.mp3") == "/base/2026-12-03 talk"
+    assert transcription_folder("/base", created, "", "my.talk.final.m4a") == "/base/2026-12-03 my.talk.final"
+    assert transcription_folder("/base", created, "🎙", "talk.mp3") == "/base/2026-12-03 transcription"
+
+
+def test_check_manual_files_sanitizes_names():
+    files = check_manual_files([TextFile("a/b.TXT", "x"), TextFile("talk_analysis_summary.md", "# S")])
+    assert [f.name for f in files] == ["a_b.TXT", "talk_analysis_summary.md"]
+
+
+@pytest.mark.parametrize(
+    ("files", "code"),
+    [
+        ([TextFile("x.exe", "")], "seafile_invalid_file"),
+        ([TextFile("noextension", "")], "seafile_invalid_file"),
+        ([TextFile("🎙.txt", "")], "seafile_invalid_file"),
+        ([TextFile(f"f{i}.txt", "") for i in range(MAX_FILES + 1)], "seafile_too_large"),
+        (
+            [TextFile("a.txt", "x" * (11 * 1024 * 1024)), TextFile("b.txt", "x" * (10 * 1024 * 1024))],
+            "seafile_too_large",
+        ),
+    ],
+)
+def test_check_manual_files_refuses(files, code):
+    with pytest.raises(ValueError, match=code):
+        check_manual_files(files)
+
+
+# --- automatic save --------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_auto_save_uploads_formats_and_recording(recording):
+    await _seed(file_path=recording)
+    await _connect()
+    async with get_db() as db:
+        await seafile_store.set_connection_error(db, "alice", "seafile_unauthorized")
+    before = _saves("auto", "ok")
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        schedule_auto_save("t1")
+        await _drain()
+
+    assert fake.uploads == [f"{FOLDER}/talk.txt", f"{FOLDER}/talk.srt", f"{FOLDER}/talk.mp3"]
+    assert fake.files[f"{FOLDER}/talk.txt"].decode() == "[Ada]: Hello\n[SPEAKER_01]: Hi"
+    assert fake.files[f"{FOLDER}/talk.srt"].decode().startswith("1\n00:00:00,000 --> 00:00:01,500\n[Ada]: Hello\n")
+    assert fake.files[f"{FOLDER}/talk.mp3"] == b"ID3-recording"
+    row = await _export()
+    assert row["status"] == "saved"
+    assert row["trigger"] == "auto"
+    assert row["folder"] == FOLDER
+    assert row["saved_at"] is not None
+    assert row["error_code"] is None
+    assert await _connection_error() is None
+    assert _saves("auto", "ok") == before + 1
+
+
+@pytest.mark.asyncio
+async def test_auto_save_json_and_vtt_match_the_exports(recording):
+    await _seed(file_path=recording)
+    await _connect(formats=("vtt", "json"), include_audio=False)
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        schedule_auto_save("t1")
+        await _drain()
+        async with _client() as c:
+            exported = {
+                fmt: (await c.get(f"/api/transcription/t1/export/{fmt}", headers=ALICE)).content
+                for fmt in ("vtt", "json")
+            }
+
+    assert fake.uploads == [f"{FOLDER}/talk.vtt", f"{FOLDER}/talk.json"]
+    assert fake.files[f"{FOLDER}/talk.vtt"] == exported["vtt"]
+    assert fake.files[f"{FOLDER}/talk.json"] == exported["json"]
+    assert json.loads(exported["json"])[0]["speaker"] == "Ada"
+
+
+@pytest.mark.asyncio
+async def test_auto_save_skips_without_connection_or_when_off(monkeypatch):
+    await _seed("t-none")
+    await _seed("t-off", user_id="bob")
+    await _connect("bob", auto_save=False)
+    with respx.mock(assert_all_called=False) as m:
+        fake = FakeSeafile().install(m)
+        schedule_auto_save("t-none")
+        schedule_auto_save("t-off")
+        schedule_auto_save("t-missing")
+        await _drain()
+
+        monkeypatch.setattr(seafile_store.settings, "SEAFILE_TOKEN_KEY", Fernet.generate_key().decode())
+        async with get_db() as db:
+            await seafile_store.update_options(
+                db, "bob", folder="/transkribierBAR", formats=("txt",), include_audio=True, auto_save=True
+            )
+        schedule_auto_save("t-off")  # the token can no longer be decrypted
+        await _drain()
+
+        monkeypatch.setattr(seafile_export.settings, "ENABLE_SEAFILE", False)
+        await _connect("bob")
+        schedule_auto_save("t-off")
+        assert not seafile_export._scheduled
+        await _drain()
+
+    assert fake.uploads == []
+    assert await _export("t-none") is None
+    assert await _export("t-off") is None
+
+
+@pytest.mark.asyncio
+async def test_auto_save_failure_leaves_transcription_completed(recording):
+    async with get_db() as db:
+        await db.execute(
+            "INSERT INTO files (id, user_id, original_filename, file_path, media_type, file_size, expires_at) "
+            "VALUES ('file-run', 'alice', 'talk.mp3', ?, 'mp3', 1, '2999-01-01 00:00:00')",
+            (recording,),
+        )
+        await db.execute(
+            "INSERT INTO transcriptions (id, user_id, file_id, status, created_at) "
+            "VALUES ('t-run', 'alice', 'file-run', 'pending', '2026-12-03 10:11:12')"
+        )
+        await db.commit()
+    await _connect()
+    backend = AsyncMock()
+    backend.submit.return_value = "asr-job-1"
+    backend.get_status.return_value = TranscriptionStatus(id="asr-job-1", status="completed")
+    backend.get_result.return_value = TranscriptionResult(
+        id="asr-job-1",
+        status="completed",
+        utterances=[Utterance(start=0, end=1000, text="Hello", speaker="SPEAKER_00")],
+        text="Hello",
+        language="en",
+    )
+    provider = MagicMock()
+    provider.generate_title = AsyncMock(return_value="Title")
+    gate = asyncio.Event()
+
+    async def _down(request):
+        await gate.wait()
+        return httpx.Response(500, text="Internal Server Error")
+
+    async def _duration(_path):
+        return 10.0
+
+    before = _saves("auto", "failed")
+    req = TranscriptionSettingsModel(file_id="file-run", language="en", model="base")
+    with (
+        respx.mock() as m,
+        patch("app.routers.transcription.get_asr_backend", return_value=backend),
+        patch("app.routers.transcription.get_media_duration", _duration),
+        patch("app.services.llm.get_llm_provider", return_value=provider),
+    ):
+        m.get(f"{API}/dir/").mock(side_effect=_down)
+        # Seafile hangs: the transcription must finish anyway, without waiting for it.
+        await asyncio.wait_for(
+            transcription_module._run_transcription("t-run", recording, req, submitted_at=0.0), timeout=5
+        )
+        async with get_db() as db:
+            cursor = await db.execute("SELECT * FROM transcriptions WHERE id = 't-run'")
+            done = dict(await cursor.fetchone())
+        assert done["status"] == "completed"
+        assert done["title"] == "Title"
+        gate.set()
+        await _drain()
+
+    row = await _export("t-run")
+    assert row["status"] == "failed"
+    assert row["error_code"] == "seafile_unreachable"
+    async with get_db() as db:
+        cursor = await db.execute("SELECT * FROM transcriptions WHERE id = 't-run'")
+        assert dict(await cursor.fetchone()) == done
+    assert _saves("auto", "failed") == before + 1
+
+
+@pytest.mark.asyncio
+async def test_unauthorized_save_marks_connection():
+    await _seed()
+    await _connect()
+    with respx.mock() as m:
+        m.get(f"{API}/dir/").respond(401, json={"detail": "Invalid token"})
+        schedule_auto_save("t1")
+        await _drain()
+    row = await _export()
+    assert row["status"] == "failed"
+    assert row["error_code"] == "seafile_unauthorized"
+    assert await _connection_error() == "seafile_unauthorized"
+
+
+@pytest.mark.asyncio
+async def test_refused_upload_does_not_mark_connection():
+    """The upload link carries its own access token; its refusal says nothing about the library token."""
+    await _seed()
+    await _connect()
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        m.post(UPLOAD).respond(403, text="Access denied")
+        schedule_auto_save("t1")
+        await _drain()
+    assert fake.files == {}
+    row = await _export()
+    assert row["status"] == "failed"
+    assert row["error_code"] == "seafile_failed"
+    assert await _connection_error() is None
+
+
+@pytest.mark.asyncio
+async def test_undecryptable_token_fails_the_save_as_unauthorized(monkeypatch):
+    await _seed()
+    await _connect()
+    monkeypatch.setattr(seafile_store.settings, "SEAFILE_TOKEN_KEY", Fernet.generate_key().decode())
+    with respx.mock(assert_all_called=False) as m:
+        fake = FakeSeafile().install(m)
+        async with _client() as c:
+            r = await c.post("/api/seafile/transcriptions/t1/save", json={}, headers=ALICE)
+            await _drain()
+    assert r.status_code == 202
+    assert fake.uploads == []
+    assert (await _export())["error_code"] == "seafile_unauthorized"
+    assert await _connection_error() == "seafile_unauthorized"
+
+
+@pytest.mark.asyncio
+async def test_save_of_a_deleted_transcription_sends_nothing():
+    await _connect()
+    before = (_saves("manual", "ok"), _saves("manual", "failed"))
+    with respx.mock(assert_all_called=False) as m:
+        fake = FakeSeafile().install(m)
+        await seafile_export._run_save("gone", "alice", "manual", [])
+    assert fake.uploads == []
+    assert (_saves("manual", "ok"), _saves("manual", "failed")) == before
+
+
+@pytest.mark.asyncio
+async def test_auto_save_that_cannot_start_is_logged(monkeypatch, caplog):
+    await _seed()
+    await _connect()
+    monkeypatch.setattr(seafile_export, "start_save", AsyncMock(side_effect=sqlite3.OperationalError("locked")))
+    schedule_auto_save("t1")
+    await _drain()
+    assert "Seafile auto-save of t1 did not start: OperationalError" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_save_without_connection_fails_not_connected():
+    await _seed()
+    assert await seafile_export.start_save("t1", "alice", "manual", [])
+    await _drain()
+    row = await _export()
+    assert row["status"] == "failed"
+    assert row["error_code"] == "seafile_not_connected"
+
+
+@pytest.mark.asyncio
+async def test_failed_save_logs_no_token(caplog):
+    caplog.set_level(logging.DEBUG)
+    await _seed()
+    await _connect()
+    with respx.mock() as m:
+        m.get(f"{API}/dir/").respond(500, text=f"Server error; Authorization: Token {TOKEN}")
+        schedule_auto_save("t1")
+        await _drain()
+    assert (await _export())["error_code"] == "seafile_unreachable"
+
+    async def _boom(request):
+        raise RuntimeError(f"unexpected failure for {request.headers['authorization']}")
+
+    with respx.mock() as m:
+        m.get(f"{API}/dir/").mock(side_effect=_boom)
+        assert await seafile_export.start_save("t1", "alice", "manual", [])
+        await _drain()
+    assert (await _export())["error_code"] == "seafile_failed"
+
+    assert "t1" in caplog.text
+    assert TOKEN not in caplog.text
+
+
+# --- manual save and routes -------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_manual_save_uploads_posted_files_into_the_same_folder(recording):
+    await _seed(file_path=recording)
+    await _connect()
+    before = _saves("manual", "ok")
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        schedule_auto_save("t1")
+        await _drain()
+        async with get_db() as db:
+            await db.execute("UPDATE transcriptions SET title = 'Renamed' WHERE id = 't1'")
+            await db.commit()
+        files = [
+            {"name": "talk.txt", "content": "[Ada]: Hello, edited"},
+            {"name": "talk_analysis_summary.md", "content": "# Summary"},
+        ]
+        async with _client() as c:
+            r = await c.post("/api/seafile/transcriptions/t1/save", json={"files": files}, headers=ALICE)
+            assert r.status_code == 202
+            assert r.json()["status"] == "saving"
+            await _drain()
+            got = await c.get("/api/seafile/transcriptions/t1", headers=ALICE)
+
+    assert fake.uploads[3:] == [f"{FOLDER}/talk.txt", f"{FOLDER}/talk_analysis_summary.md"]
+    assert fake.uploads.count(f"{FOLDER}/talk.mp3") == 1
+    assert fake.files[f"{FOLDER}/talk.txt"] == b"[Ada]: Hello, edited"
+    assert not [d for d in fake.dirs if d.endswith(" (1)")]
+    assert got.status_code == 200
+    body = got.json()
+    assert body["status"] == "saved"
+    assert body["error_code"] is None
+    assert body["saved_at"]
+    assert body["folder_url"] == f"{BASE}/library/r1/Audio/transkribierBAR/2026-12-03%20Title"
+    row = await _export()
+    assert row["trigger"] == "manual"
+    assert _saves("manual", "ok") == before + 1
+
+
+@pytest.mark.asyncio
+async def test_manual_save_uploads_recording_when_missing(recording):
+    await _seed(file_path=recording)
+    await _connect(include_audio=True)
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        async with _client() as c:
+            r = await c.post("/api/seafile/transcriptions/t1/save", json={}, headers=ALICE)
+            await _drain()
+    assert r.status_code == 202
+    assert fake.uploads == [f"{FOLDER}/talk.mp3"]
+
+
+@pytest.mark.asyncio
+async def test_manual_save_rejects_bad_files():
+    await _seed()
+    await _connect()
+    big = "x" * (7 * 1024 * 1024)
+    bodies = {
+        "seafile_invalid_file": [{"name": "x.exe", "content": "MZ"}],
+        "seafile_too_large": [{"name": f"{i}.txt", "content": big} for i in range(3)],
+    }
+    async with _client() as c:
+        for code, files in bodies.items():
+            r = await c.post("/api/seafile/transcriptions/t1/save", json={"files": files}, headers=ALICE)
+            assert r.status_code == 422
+            assert r.json()["code"] == code
+        many = [{"name": f"{i}.txt", "content": ""} for i in range(51)]
+        r = await c.post("/api/seafile/transcriptions/t1/save", json={"files": many}, headers=ALICE)
+        assert r.status_code == 422
+        assert r.json()["code"] == "seafile_too_large"
+        got = await c.get("/api/seafile/transcriptions/t1", headers=ALICE)
+    assert got.json() == {"status": "none", "saved_at": None, "error_code": None, "folder_url": None}
+    assert not seafile_export._running_saves
+
+
+@pytest.mark.asyncio
+async def test_second_save_while_running_is_409():
+    await _seed()
+    await _connect()
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        fake.gate = asyncio.Event()
+        async with _client() as c:
+            files = [{"name": "talk.txt", "content": "Hello"}]
+            first = await c.post("/api/seafile/transcriptions/t1/save", json={"files": files}, headers=ALICE)
+            second = await c.post("/api/seafile/transcriptions/t1/save", json={}, headers=ALICE)
+            during = await c.get("/api/seafile/transcriptions/t1", headers=ALICE)
+            schedule_auto_save("t1")  # an automatic save meanwhile is skipped too
+            await asyncio.gather(*seafile_export._scheduled)
+            fake.gate.set()
+            await _drain()
+            after = await c.get("/api/seafile/transcriptions/t1", headers=ALICE)
+    assert first.status_code == 202
+    assert second.status_code == 409
+    assert second.json()["code"] == "seafile_save_in_progress"
+    assert during.json()["status"] == "saving"
+    assert after.json()["status"] == "saved"
+    assert (await _export())["trigger"] == "manual"
+
+
+@pytest.mark.asyncio
+async def test_save_route_needs_connection_and_completed_transcription():
+    await _seed()
+    await _seed("t-busy", status="processing")
+    async with _client() as c:
+        r = await c.post("/api/seafile/transcriptions/t1/save", json={}, headers=ALICE)
+        assert r.status_code == 409
+        assert r.json()["code"] == "seafile_not_connected"
+        await _connect()
+        r = await c.post("/api/seafile/transcriptions/t-busy/save", json={}, headers=ALICE)
+        assert r.status_code == 404
+        r = await c.post("/api/seafile/transcriptions/nope/save", json={}, headers=ALICE)
+        assert r.status_code == 404
+    assert await _export() is None
+
+
+@pytest.mark.asyncio
+async def test_export_routes_404_for_another_users_transcription():
+    await _seed()
+    await _connect()
+    await _connect("bob")
+    async with _client() as c:
+        got = await c.get("/api/seafile/transcriptions/t1", headers=BOB)
+        posted = await c.post("/api/seafile/transcriptions/t1/save", json={}, headers=BOB)
+    assert got.status_code == 404
+    assert posted.status_code == 404
+    assert await _export() is None
+
+
+@pytest.mark.asyncio
+async def test_export_routes_404_when_disabled(monkeypatch):
+    await _seed()
+    monkeypatch.setattr(seafile_router.settings, "ENABLE_SEAFILE", False)
+    async with _client() as c:
+        assert (await c.get("/api/seafile/transcriptions/t1", headers=ALICE)).status_code == 404
+        assert (await c.post("/api/seafile/transcriptions/t1/save", json={}, headers=ALICE)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_mark_interrupted_saves():
+    await _seed("t-a")
+    await _seed("t-b")
+    async with get_db() as db:
+        await db.execute(
+            "INSERT INTO seafile_exports (transcription_id, user_id, folder, status, trigger) "
+            "VALUES ('t-a', 'alice', '/x', 'saving', 'auto'), ('t-b', 'alice', '/y', 'saved', 'manual')"
+        )
+        await db.commit()
+    assert await mark_interrupted_saves() == 1
+    a, b = await _export("t-a"), await _export("t-b")
+    assert (a["status"], a["error_code"], a["folder"]) == ("failed", "seafile_interrupted", "/x")
+    assert (b["status"], b["error_code"]) == ("saved", None)
+
+
+def test_startup_marks_interrupted_saves(tmp_path, monkeypatch):
+    # lifespan initializes settings.db_path, so seed that database
+    monkeypatch.setattr(main_module.settings, "DATABASE_PATH", str(tmp_path / "startup.db"))
+
+    async def seed():
+        await database.init_db(main_module.settings.db_path)
+        async with get_db() as db:
+            await db.execute("INSERT INTO users (id) VALUES ('alice')")
+            await db.commit()
+        await _seed()
+        async with get_db() as db:
+            await db.execute(
+                "INSERT INTO seafile_exports (transcription_id, user_id, status, trigger) "
+                "VALUES ('t1', 'alice', 'saving', 'auto')"
+            )
+            await db.commit()
+
+    asyncio.run(seed())
+    with patch("app.main.fail_interrupted_transcriptions", AsyncMock(return_value=[])), TestClient(app):
+        pass
+    row = asyncio.run(_export())
+    assert (row["status"], row["error_code"]) == ("failed", "seafile_interrupted")
+
+
+# --- the hook in _run_transcription ----------------------------------------
+
+
+def _mock_asr():
+    backend = AsyncMock()
+    backend.submit.return_value = "asr-job-1"
+    backend.get_status.return_value = TranscriptionStatus(id="asr-job-1", status="completed")
+    backend.get_result.return_value = TranscriptionResult(
+        id="asr-job-1",
+        status="completed",
+        utterances=[Utterance(start=0, end=1000, text="Hello", speaker=None)],
+        text="Hello",
+        language="en",
+    )
+    return backend
+
+
+async def _run(txn_id, schedule):
+    async with get_db() as db:
+        await db.execute("INSERT INTO transcriptions (id, user_id, status) VALUES (?, 'alice', 'pending')", (txn_id,))
+        await db.commit()
+    provider = MagicMock()
+    provider.generate_title = AsyncMock(return_value="Greetings")
+    req = TranscriptionSettingsModel(file_id="file-1", language="en", model="base")
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=_mock_asr()),
+        patch("app.services.llm.get_llm_provider", return_value=provider),
+        patch("app.routers.transcription.schedule_auto_save", schedule),
+    ):
+        await transcription_module._run_transcription(txn_id, "/nonexistent/audio.mp3", req, submitted_at=0.0)
+    async with get_db() as db:
+        cursor = await db.execute("SELECT status, title FROM transcriptions WHERE id = ?", (txn_id,))
+        return await cursor.fetchone()
+
+
+@pytest.mark.asyncio
+async def test_run_transcription_schedules_auto_save_after_title():
+    calls = []
+
+    def _schedule(transcription_id):
+        # Synchronous, like the real hook: read the stored title straight from the file.
+        with sqlite3.connect(database._db_path) as conn:
+            title = conn.execute("SELECT title FROM transcriptions WHERE id = ?", (transcription_id,)).fetchone()[0]
+        calls.append((transcription_id, title))
+
+    row = await _run("t-hook", _schedule)
+    assert calls == [("t-hook", "Greetings")]
+    assert (row["status"], row["title"]) == ("completed", "Greetings")
+
+
+@pytest.mark.asyncio
+async def test_auto_save_hook_errors_never_fail_the_transcription():
+    row = await _run("t-hook-err", MagicMock(side_effect=RuntimeError("no loop")))
+    assert (row["status"], row["title"]) == ("completed", "Greetings")
+
+
+# --- metrics ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_saves_seeded_only_when_enabled(monkeypatch, flag):
+    from app import metrics
+
+    monkeypatch.setattr(metrics.settings, "ENABLE_SEAFILE", flag)
+    metrics.seafile_saves_total._metrics.clear()
+
+    metrics.init_label_series()
+
+    expected = {(t, r) for t in ("auto", "manual") for r in ("ok", "failed")}
+    assert set(metrics.seafile_saves_total._metrics) == (expected if flag else set())

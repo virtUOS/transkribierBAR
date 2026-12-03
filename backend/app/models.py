@@ -445,3 +445,19 @@ class SeafileConnectionResponse(BaseModel):
     auto_save: bool = True
     error_code: str | None = None
     folder_url: str | None = None
+
+
+class SeafileTextFile(BaseModel):
+    name: str
+    content: str
+
+
+class SeafileSaveRequest(BaseModel):
+    files: list[SeafileTextFile] = []
+
+
+class SeafileExportResponse(BaseModel):
+    status: Literal["none", "saving", "saved", "failed"]
+    saved_at: str | None = None
+    error_code: str | None = None
+    folder_url: str | None = None

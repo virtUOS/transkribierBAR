@@ -54,6 +54,7 @@ from app.services import support_assistant
 from app.services.api_tokens import cleanup_stale_tokens, count_active_tokens
 from app.services.asr import get_asr_backend
 from app.services.audio import has_video_stream
+from app.services.seafile_export import mark_interrupted_saves
 from app.services.token_expiry import send_expiry_reminders
 
 install_token_redaction()
@@ -297,6 +298,7 @@ async def lifespan(app: FastAPI):
         support_assistant.CORPORA = support_assistant.load_corpora(settings.STATIC_DIR, bool(public_pages.NOTICES))
     await init_db(settings.db_path)
     interrupted_job_ids = await fail_interrupted_transcriptions()
+    await mark_interrupted_saves()
     await clear_interrupted_llm_steps()
     # Backfill has_video for existing files
     async with get_db() as db:

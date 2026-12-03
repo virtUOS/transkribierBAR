@@ -1,3 +1,5 @@
+import json
+
 from app.models import Utterance
 
 
@@ -47,3 +49,11 @@ def generate_txt(utterances: list[Utterance], speaker_mappings: dict[str, str] |
     for utt in utterances:
         lines.append(_apply_speaker(utt.text, utt.speaker, speaker_mappings))
     return "\n".join(lines)
+
+
+def generate_json(utterances: list[Utterance], speaker_mappings: dict[str, str] | None = None) -> str:
+    mappings = speaker_mappings or {}
+    return json.dumps(
+        [{**u.model_dump(), "speaker": mappings.get(u.speaker, u.speaker)} for u in utterances],
+        indent=2,
+    )

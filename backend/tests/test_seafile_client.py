@@ -114,6 +114,10 @@ async def test_redirect_is_not_followed():
         ("info", 404, "not_found"),
         ("link", 443, "quota_exceeded"),
         ("upload", 413, "too_large"),
+        # The upload link's own access token authorizes the POST, not the library
+        # token: its refusal (an expired link) must not read as a revoked token.
+        ("upload", 403, "failed"),
+        ("upload", 401, "failed"),
         ("info", 500, "unreachable"),
         ("info", 503, "unreachable"),
         ("info", 400, "failed"),
