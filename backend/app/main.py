@@ -24,6 +24,7 @@ from app.metrics import (
     inc,
     init_label_series,
     invitations_expired_total,
+    seafile_connections,
     storage_bytes,
     users_new,
     users_total,
@@ -104,6 +105,20 @@ async def refresh_user_gauges(db) -> None:
         )
         n = (await cursor.fetchone())[0]
         gauge_set(users_new, n, window)
+
+
+async def refresh_seafile_gauge(db) -> None:
+    """Count connected Seafile libraries by their automatic saving, while the feature is on.
+
+    One GROUP BY on a table with a row per connected user; called at startup and once
+    per cleanup cycle, next to the user gauges.
+    """
+    if not settings.ENABLE_SEAFILE:
+        return
+    cursor = await db.execute("SELECT auto_save, COUNT(*) FROM seafile_connections GROUP BY auto_save")
+    counts = {bool(row[0]): row[1] for row in await cursor.fetchall()}
+    gauge_set(seafile_connections, counts.get(True, 0), "on")
+    gauge_set(seafile_connections, counts.get(False, 0), "off")
 
 
 async def fail_interrupted_transcriptions() -> list[str]:
@@ -254,6 +269,7 @@ async def cleanup_old_files():
                 invitations_deleted = await cleanup_old_invitations(db)
                 gauge_set(api_tokens_active, active_tokens)
                 await refresh_user_gauges(db)
+                await refresh_seafile_gauge(db)
 
             orphans_deleted = await delete_orphaned_media()
 
@@ -319,6 +335,7 @@ async def lifespan(app: FastAPI):
     async with get_db() as db:
         gauge_set(api_tokens_active, await count_active_tokens(db))
         await refresh_user_gauges(db)
+        await refresh_seafile_gauge(db)
     init_label_series()
     cleanup_task = asyncio.create_task(cleanup_old_files())
     # Not awaited: the ASR server may be slow or down, and startup must not wait for it.

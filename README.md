@@ -360,6 +360,7 @@ The application includes comprehensive Prometheus metrics for monitoring usage a
 
 - **Seafile**:
   - `transcription_seafile_saves_total` — Saves to users' Seafile libraries by `trigger` (`auto`/`manual`) and `result` (`ok`/`failed`); all four series are seeded when `ENABLE_SEAFILE=true`
+  - `transcription_seafile_connections` — Users with a connected Seafile library, by `auto_save` (`on`/`off`); refreshed at startup and after each cleanup run (hourly), only when `ENABLE_SEAFILE=true`
 
 - **Invitations**:
   - `transcription_invitations_created_total` — Invitations created
