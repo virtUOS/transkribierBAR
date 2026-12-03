@@ -328,8 +328,9 @@ async def test_reminder_unexpected_error_fails_only_that_token(sender, caplog):
 
 @pytest.mark.asyncio
 async def test_reminder_malformed_address_does_not_abort_the_run(reminder_settings):
-    """The real sender: an unexpected error while sending to one address (Python
-    3.12's header parser raises AttributeError for "a@[") fails only that token."""
+    """The real sender: an unexpected error while sending to one address fails only
+    that token. (Python 3.12's header parser raised AttributeError for "a@["; 3.15
+    parses it.)"""
     def send_message(msg):
         if msg["To"] == "bad@example.com":
             raise AttributeError("'InvalidHeaderDefect' object has no attribute 'all_defects'")
