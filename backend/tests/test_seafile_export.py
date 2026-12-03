@@ -574,6 +574,86 @@ async def test_failed_save_logs_no_token(caplog):
     assert TOKEN not in caplog.text
 
 
+# --- folder names ----------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_same_date_and_title_get_separate_folders():
+    for txn_id in ("t-a", "t-b", "t-c"):
+        await _seed(txn_id)
+    await _connect(include_audio=False)
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        for txn_id in ("t-a", "t-b", "t-c"):
+            schedule_auto_save(txn_id)
+            await _drain()
+        assert await seafile_export.start_save("t-a", "alice", "manual", [TextFile("again.txt", "x")])
+        await _drain()
+    folders = [(await _export(t))["folder"] for t in ("t-a", "t-b", "t-c")]
+    # Seahub's own rename uses " (1)": ours starts at " (2)", so the two never mix.
+    assert folders == [FOLDER, f"{FOLDER} (2)", f"{FOLDER} (3)"]
+    assert set(fake.files) == {
+        f"{FOLDER}/talk.txt",
+        f"{FOLDER}/talk.srt",
+        f"{FOLDER}/again.txt",
+        f"{FOLDER} (2)/talk.txt",
+        f"{FOLDER} (2)/talk.srt",
+        f"{FOLDER} (3)/talk.txt",
+        f"{FOLDER} (3)/talk.srt",
+    }
+
+
+@pytest.mark.asyncio
+async def test_concurrent_first_saves_never_share_a_folder():
+    for txn_id in ("t-a", "t-b", "t-c", "t-d"):
+        await _seed(txn_id)
+    await _connect(include_audio=False)
+    with respx.mock(assert_all_called=False) as m:
+        FakeSeafile().install(m)
+        started = await asyncio.gather(
+            *(seafile_export.start_save(t, "alice", "manual", []) for t in ("t-a", "t-b", "t-c", "t-d"))
+        )
+        await _drain()
+    assert all(started)
+    folders = sorted([(await _export(t))["folder"] for t in ("t-a", "t-b", "t-c", "t-d")])
+    assert folders == [FOLDER, f"{FOLDER} (2)", f"{FOLDER} (3)", f"{FOLDER} (4)"]
+
+
+@pytest.mark.asyncio
+async def test_folder_names_are_unique_per_user_in_the_database():
+    await _seed("t-a")
+    await _seed("t-b")
+    await _seed("t-bob", user_id="bob")
+    async with get_db() as db:
+        await db.execute(
+            "INSERT INTO seafile_exports (transcription_id, user_id, folder, status, trigger) "
+            "VALUES ('t-a', 'alice', '/x', 'saved', 'auto'), ('t-bob', 'bob', '/x', 'saved', 'auto')"
+        )
+        with pytest.raises(sqlite3.IntegrityError):
+            await db.execute(
+                "INSERT INTO seafile_exports (transcription_id, user_id, folder, status, trigger) "
+                "VALUES ('t-b', 'alice', '/x', 'saved', 'auto')"
+            )
+
+
+@pytest.mark.asyncio
+async def test_resave_after_reconnecting_reuses_its_own_folder():
+    await _seed("t-a")
+    await _connect(include_audio=False)
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        schedule_auto_save("t-a")
+        await _drain()
+        async with get_db() as db:
+            await seafile_store.delete_connection(db, "alice")
+        await _connect(include_audio=False)
+        assert await seafile_export.start_save("t-a", "alice", "manual", [TextFile("talk.txt", "edited")])
+        await _drain()
+    assert (await _export("t-a"))["folder"] == FOLDER
+    assert fake.files[f"{FOLDER}/talk.txt"] == b"edited"
+    assert not [d for d in fake.dirs if d.startswith(f"{FOLDER} (")]
+
+
 # --- manual save and routes -------------------------------------------------
 
 

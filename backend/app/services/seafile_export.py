@@ -11,6 +11,7 @@ import json
 import logging
 import os
 import re
+import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -242,11 +243,8 @@ async def _prepare(transcription_id: str, user_id: str, files: list[TextFile] | 
         folder = row["folder"]
         if folder is None:
             # Fixed at the first save, so later saves overwrite the same files.
-            folder = transcription_folder(conn.folder, row["created_at"], row["title"], filename)
-            await db.execute(
-                "UPDATE seafile_exports SET folder = ? WHERE transcription_id = ?", (folder, transcription_id)
-            )
-            await db.commit()
+            name = transcription_folder(conn.folder, row["created_at"], row["title"], filename)
+            folder = await _claim_folder(db, transcription_id, name)
         mappings = await load_speaker_mappings(db, transcription_id) if files is None else {}
     if files is None:
         utterances = [Utterance(**u) for u in json.loads(row["result_json"] or "[]")]
@@ -262,6 +260,28 @@ async def _prepare(transcription_id: str, user_id: str, files: list[TextFile] | 
         recording_name=safe_name(filename, keep_extension=True),
         recording_path=row["file_path"] if conn.include_audio else None,
     )
+
+
+async def _claim_folder(db, transcription_id: str, name: str) -> str:
+    """Store `name` as the transcription's folder, or `name (2)`, `name (3)`, … if another of the user's
+    saved transcriptions has it.
+
+    The unique index on (user_id, folder) makes the choice atomic across concurrent saves. Only
+    the stored folders count, not the library: a transcription saved again after reconnecting
+    gets its old folder back. Seahub's own rename uses " (1)", so ours starts at " (2)".
+    """
+    folder, n = name, 1
+    while True:
+        try:
+            await db.execute(
+                "UPDATE seafile_exports SET folder = ? WHERE transcription_id = ?", (folder, transcription_id)
+            )
+        except sqlite3.IntegrityError:
+            n += 1
+            folder = f"{name} ({n})"
+            continue
+        await db.commit()
+        return folder
 
 
 async def _send(job: _Job) -> None:

@@ -178,6 +178,8 @@ CREATE TABLE IF NOT EXISTS seafile_exports (
     saved_at TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+-- Two transcriptions of one user never share a folder (NULL, not yet saved, may repeat).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_seafile_exports_user_folder ON seafile_exports(user_id, folder);
 """
 
 _db_path: str = ""
