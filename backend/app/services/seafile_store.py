@@ -151,6 +151,8 @@ async def update_options(
 
 
 async def delete_connection(db, user_id: str) -> bool:
+    # The saved folders belong to this library; a library connected later must not show them.
+    await _clear_exports(db, user_id)
     cursor = await db.execute("DELETE FROM seafile_connections WHERE user_id = ?", (user_id,))
     await db.commit()
     return cursor.rowcount > 0

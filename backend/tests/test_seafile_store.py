@@ -152,6 +152,30 @@ async def test_new_library_or_folder_clears_saved_export_folders():
 
 
 @pytest.mark.asyncio
+async def test_disconnecting_forgets_saved_export_folders():
+    """Saved folders belong to the old library: after connecting another, none may show as saved there."""
+    async with get_db() as db:
+        await _seed_user(db)
+        await _seed_user(db, "u2")
+        await _save(db)
+        await _seed_export(db)
+        await db.execute("INSERT INTO files (id, user_id) VALUES ('f2', 'u2')")
+        await db.execute(
+            "INSERT INTO transcriptions (id, user_id, file_id, status) VALUES ('t2', 'u2', 'f2', 'completed')"
+        )
+        await db.execute(
+            "INSERT INTO seafile_exports (transcription_id, user_id, folder, status, trigger) "
+            "VALUES ('t2', 'u2', '/transkribierBAR/y', 'saved', 'manual')"
+        )
+        await db.commit()
+
+        assert await delete_connection(db, "u1") is True
+
+        cursor = await db.execute("SELECT transcription_id FROM seafile_exports")
+        assert [row[0] for row in await cursor.fetchall()] == ["t2"]  # another user's save stays
+
+
+@pytest.mark.asyncio
 async def test_update_options_without_connection_returns_false():
     async with get_db() as db:
         await _seed_user(db)
