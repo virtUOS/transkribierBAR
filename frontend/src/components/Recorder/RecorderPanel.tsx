@@ -6,6 +6,7 @@ import { AudioLevelMeter } from './AudioLevelMeter'
 import { RecordingSources } from './RecordingSources'
 import { api } from '../../api/client'
 import { useStore } from '../../store'
+import { useScreenWakeLock } from '../../hooks/useScreenWakeLock'
 import { formatFileSize } from '../../utils/format'
 
 export function RecorderPanel() {
@@ -116,6 +117,7 @@ export function RecorderPanel() {
   }, [start])
 
   const isActive = state === 'recording' || state === 'paused'
+  useScreenWakeLock(isActive)
 
   if (file) {
     return (
