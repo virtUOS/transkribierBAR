@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateJson, generateSrt, generateTxt, generateVtt, getSpeakerLabel } from './transcriptFormats'
 import type { Utterance } from '../api/types'
+import fixture from './transcriptFormats.fixture.json'
 
 const utterances: Utterance[] = [
   { start: 0, end: 1500, text: 'Hello there.', speaker: 'SPEAKER_00' },
@@ -39,4 +40,18 @@ describe('transcriptFormats', () => {
       { start: 3_661_001, end: 3_662_250, text: 'General Kenobi.', speaker: 'SPEAKER_01' },
     ])
   })
+})
+
+// The server renders the same formats (backend/app/services/formats.py) and is
+// tested against this fixture too, so both write identical files (#362).
+describe('shared fixture', () => {
+  const generators = { txt: generateTxt, srt: generateSrt, vtt: generateVtt, json: generateJson }
+  for (const c of fixture.cases) {
+    for (const [fmt, expected] of Object.entries(c.expected)) {
+      it(`${fmt}: ${c.name}`, () => {
+        const utterances = c.utterances as Utterance[]
+        expect(generators[fmt as keyof typeof generators](utterances, c.mappings as Record<string, string>)).toBe(expected)
+      })
+    }
+  }
 })

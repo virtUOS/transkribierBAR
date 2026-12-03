@@ -356,7 +356,7 @@ async def test_auto_save_uploads_formats_and_recording(recording):
         await _drain()
 
     assert fake.uploads == [f"{FOLDER}/talk.txt", f"{FOLDER}/talk.srt", f"{FOLDER}/talk.mp3"]
-    assert fake.files[f"{FOLDER}/talk.txt"].decode() == "[Ada]: Hello\n[SPEAKER_01]: Hi"
+    assert fake.files[f"{FOLDER}/talk.txt"].decode() == "Ada: Hello\nSPEAKER_01: Hi"
     assert fake.files[f"{FOLDER}/talk.srt"].decode().startswith("1\n00:00:00,000 --> 00:00:01,500\n[Ada]: Hello\n")
     assert fake.files[f"{FOLDER}/talk.mp3"] == b"ID3-recording"
     row = await _export()
