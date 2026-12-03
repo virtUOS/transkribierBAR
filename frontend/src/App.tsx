@@ -700,7 +700,7 @@ function MainApp() {
                 pipelineStatus.step === 'refine' ? 'text-amber-200' :
                 pipelineStatus.step === 'translate' ? 'text-purple-200' :
                 'text-blue-200'
-              }`}>{t(pipelineStatus.key, pipelineStatus.params)}</span>
+              }`}>{t(pipelineStatus.key, pipelineStatus.params ?? {})}</span>
             </div>
           )}
           {pipelineErrors.length > 0 && (
