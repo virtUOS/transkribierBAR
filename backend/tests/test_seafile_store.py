@@ -106,7 +106,9 @@ async def test_save_get_delete_connection():
         cursor = await db.execute("SELECT token_encrypted FROM seafile_connections")
         assert "tok-123" not in (await cursor.fetchone())[0]
 
-        await set_connection_error(db, "u1", "token_invalid")
+        await set_connection_error(db, "u1", "token_invalid", token_encrypted=encrypt_token("tok-123"))
+        assert (await get_connection(db, "u1")).error_code is None  # another encryption: another token
+        await set_connection_error(db, "u1", "token_invalid", token_encrypted=conn.token_encrypted)
         assert (await get_connection(db, "u1")).error_code == "token_invalid"
         await _save(db)
         assert (await get_connection(db, "u1")).error_code is None

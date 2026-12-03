@@ -32,6 +32,8 @@ class SeafileConnection:
     auto_save: bool
     error_code: str | None
     token: str | None = field(repr=False)  # None when it cannot be decrypted
+    # As stored: Fernet output differs per encryption, so it tells a replaced token apart.
+    token_encrypted: str = field(repr=False)
 
 
 def folder_url(repo_id: str, repo_name: str, path: str) -> str:
@@ -75,6 +77,7 @@ def _row_to_connection(row) -> SeafileConnection:
         auto_save=bool(row["auto_save"]),
         error_code=row["error_code"],
         token=decrypt_token(row["token_encrypted"]),
+        token_encrypted=row["token_encrypted"],
     )
 
 
@@ -158,9 +161,15 @@ async def delete_connection(db, user_id: str) -> bool:
     return cursor.rowcount > 0
 
 
-async def set_connection_error(db, user_id: str, error_code: str | None) -> None:
+async def set_connection_error(db, user_id: str, error_code: str | None, *, token_encrypted: str) -> None:
+    """Set or clear the connection's error while it still holds the token a save used.
+
+    A token the user pasted meanwhile is neither marked by the old token's refusal nor
+    cleared by its success.
+    """
     await db.execute(
-        "UPDATE seafile_connections SET error_code = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
-        (error_code, user_id),
+        "UPDATE seafile_connections SET error_code = ?, updated_at = CURRENT_TIMESTAMP "
+        "WHERE user_id = ? AND token_encrypted = ?",
+        (error_code, user_id, token_encrypted),
     )
     await db.commit()

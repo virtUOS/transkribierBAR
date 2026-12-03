@@ -25,7 +25,7 @@ from app.models import Utterance
 from app.router_helpers import load_speaker_mappings
 from app.services.formats import generate_json, generate_srt, generate_txt, generate_vtt
 from app.services.seafile_client import SeafileClient, SeafileError
-from app.services.seafile_store import folder_url, get_connection, set_connection_error
+from app.services.seafile_store import SeafileConnection, folder_url, get_connection, set_connection_error
 
 logger = logging.getLogger(__name__)
 
@@ -215,8 +215,17 @@ async def _run_save(
 ) -> None:
     async with _save_slots:
         error_code: str | None = None
+        # The stored form of the token this save uses, so _finish marks or clears only that token.
+        token_encrypted: str | None = None
         try:
-            job = await _prepare(transcription_id, user_id, files)
+            async with get_db() as db:
+                conn = await get_connection(db, user_id)
+            if conn is None:
+                raise SeafileError("not_connected")
+            token_encrypted = conn.token_encrypted
+            if conn.token is None:
+                raise SeafileError("unauthorized")
+            job = await _prepare(transcription_id, user_id, conn, files)
             if job is None:
                 return  # the transcription was deleted meanwhile
             await _send(job)
@@ -228,7 +237,7 @@ async def _run_save(
             error_code = "seafile_failed"
             logger.warning("Seafile save of %s failed: %s", transcription_id, type(err).__name__)
         try:
-            await _finish(transcription_id, user_id, error_code)
+            await _finish(transcription_id, user_id, error_code, token_encrypted)
         except Exception as err:
             # The row stays "saving", which get_export reads as interrupted once this task is gone.
             logger.warning("Seafile save of %s could not store its result: %s", transcription_id, type(err).__name__)
@@ -236,13 +245,10 @@ async def _run_save(
         inc(seafile_saves_total, trigger, "failed" if error_code else "ok")
 
 
-async def _prepare(transcription_id: str, user_id: str, files: list[TextFile] | None) -> _Job | None:
+async def _prepare(
+    transcription_id: str, user_id: str, conn: SeafileConnection, files: list[TextFile] | None
+) -> _Job | None:
     async with get_db() as db:
-        conn = await get_connection(db, user_id)
-        if conn is None:
-            raise SeafileError("not_connected")
-        if conn.token is None:
-            raise SeafileError("unauthorized")
         cursor = await db.execute(
             "SELECT t.title, t.created_at, t.result_json, f.original_filename, f.file_path, e.folder "
             "FROM transcriptions t LEFT JOIN files f ON f.id = t.file_id "
@@ -308,7 +314,7 @@ async def _send(job: _Job) -> None:
                 await client.upload_file(job.folder, job.recording_name, job.recording_path)
 
 
-async def _finish(transcription_id: str, user_id: str, error_code: str | None) -> None:
+async def _finish(transcription_id: str, user_id: str, error_code: str | None, token_encrypted: str | None) -> None:
     # An UPDATE, never an insert: a row deleted meanwhile (the transcription, or a
     # new library or base folder) stays deleted.
     async with get_db() as db:
@@ -318,15 +324,14 @@ async def _finish(transcription_id: str, user_id: str, error_code: str | None) -
                 "updated_at = CURRENT_TIMESTAMP WHERE transcription_id = ?",
                 (transcription_id,),
             )
-            await set_connection_error(db, user_id, None)
         else:
             await db.execute(
                 "UPDATE seafile_exports SET status = 'failed', error_code = ?, updated_at = CURRENT_TIMESTAMP "
                 "WHERE transcription_id = ?",
                 (error_code, transcription_id),
             )
-            if error_code == "seafile_unauthorized":
-                await set_connection_error(db, user_id, error_code)
+        if token_encrypted is not None and error_code in (None, "seafile_unauthorized"):
+            await set_connection_error(db, user_id, error_code, token_encrypted=token_encrypted)
         await db.commit()
 
 

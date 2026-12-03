@@ -336,7 +336,8 @@ async def test_auto_save_uploads_formats_and_recording(recording):
     await _seed(file_path=recording)
     await _connect()
     async with get_db() as db:
-        await seafile_store.set_connection_error(db, "alice", "seafile_unauthorized")
+        blob = (await seafile_store.get_connection(db, "alice")).token_encrypted
+        await seafile_store.set_connection_error(db, "alice", "seafile_unauthorized", token_encrypted=blob)
     before = _saves("auto", "ok")
     with respx.mock() as m:
         fake = FakeSeafile().install(m)
@@ -484,6 +485,63 @@ async def test_unauthorized_save_marks_connection():
     row = await _export()
     assert row["status"] == "failed"
     assert row["error_code"] == "seafile_unauthorized"
+    assert await _connection_error() == "seafile_unauthorized"
+
+
+async def _replace_token(new_token="lib-token-new"):
+    """The user pastes another token while a save with the old one runs."""
+    async with get_db() as db:
+        await seafile_store.save_connection(
+            db,
+            "alice",
+            token=new_token,
+            repo_id="r1",
+            repo_name="Audio",
+            folder="/transkribierBAR",
+            formats=("txt", "srt"),
+            include_audio=True,
+            auto_save=True,
+        )
+        return (await seafile_store.get_connection(db, "alice")).token_encrypted
+
+
+@pytest.mark.asyncio
+async def test_unauthorized_save_does_not_mark_a_token_replaced_meanwhile():
+    await _seed()
+    await _connect()
+    gate = asyncio.Event()
+
+    async def _revoked(request):
+        await gate.wait()
+        return httpx.Response(401, json={"detail": "Invalid token"})
+
+    with respx.mock() as m:
+        m.get(f"{API}/dir/").mock(side_effect=_revoked)
+        assert await seafile_export.start_save("t1", "alice", "manual", [])
+        await asyncio.sleep(0.05)
+        await _replace_token()
+        gate.set()
+        await _drain()
+    assert (await _export())["error_code"] == "seafile_unauthorized"
+    assert await _connection_error() is None
+
+
+@pytest.mark.asyncio
+async def test_successful_save_does_not_clear_the_error_of_a_token_replaced_meanwhile():
+    await _seed()
+    await _connect()
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        fake.gate = asyncio.Event()
+        assert await seafile_export.start_save("t1", "alice", "manual", [TextFile("talk.txt", "x")])
+        await asyncio.sleep(0.05)
+        blob = await _replace_token()
+        async with get_db() as db:
+            # Another save found the new token revoked.
+            await seafile_store.set_connection_error(db, "alice", "seafile_unauthorized", token_encrypted=blob)
+        fake.gate.set()
+        await _drain()
+    assert (await _export())["status"] == "saved"
     assert await _connection_error() == "seafile_unauthorized"
 
 
