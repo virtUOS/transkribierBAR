@@ -21,7 +21,7 @@ The **Transcription** group has two fields.
 
 The **Speakers** group has the switch **Detect speakers**. It is on by default and separates the contributions of different people. If only one person speaks, you can turn it off.
 
-When the switch is on, you can narrow down the number of people: **Min speakers** (default 1) and **Max speakers** (default 2). Values from 1 to 20 are allowed. If you set the minimum above the maximum, the maximum follows, and the other way round.
+When the switch is on, you can narrow down the number of people: **Min speakers** (default 1) and **Max speakers** (default 2). Values from 1 to 20 are allowed. If you set the minimum above the maximum, the maximum follows as soon as you leave the field, and the other way round.
 
 You give names to the detected people after the transcription, in the **Subtitles** tab under **Speaker Names**.
 
