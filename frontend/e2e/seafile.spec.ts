@@ -4,7 +4,7 @@ import { FAKE_PORT } from './ports.ts'
 
 const fake = `http://127.0.0.1:${FAKE_PORT}`
 
-type Library = { dirs: string[]; files: Record<string, number> }
+type Library = { dirs: string[]; files: Record<string, number>; uploads: number }
 
 async function connect(page: Page, token: string): Promise<void> {
   await page.goto('/')
@@ -40,17 +40,20 @@ test('connecting MyShare copies a finished transcription and the save button upd
     `${folder}/sample.txt`,
   ])
 
-  const saved = page.waitForResponse((r) => /\/api\/seafile\/transcriptions\/.+\/save$/.test(r.url()) && r.status() === 202)
-  await page.locator('[data-help="seafile-save"]').click()
-  await saved
-  await expect(page.getByText(/Saved to MyShare/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Save to MyShare' })).toBeEnabled()
+  // The automatic copy uploaded the text files and the recording.
+  expect((await state()).uploads).toBe(3)
 
-  // Saving again replaces the files in the same folder; a mkdir of an existing
-  // folder would have made the fake create "name (1)".
+  await page.locator('[data-help="seafile-save"]').click()
+
+  // The save runs in the background after the 202. Saving again uploads the two text files and
+  // skips the recording, which is already in the folder: wait for those two uploads, so the
+  // checks below see the second run's folder handling and do not pass before it started.
+  await expect.poll(async () => (await state()).uploads).toBe(5)
+
+  // A mkdir of an existing folder would have made the fake create "name (1)".
   const after = await state()
   expect(after.dirs.filter((d) => d.endsWith(' (1)'))).toEqual([])
-  expect(Object.keys(after.files)).toHaveLength(3)
+  expect(Object.keys(after.files).sort()).toEqual([`${folder}/sample.mp3`, `${folder}/sample.srt`, `${folder}/sample.txt`])
 })
 
 test('a read-only library token is refused with an explanation', async ({ page, request, user }) => {

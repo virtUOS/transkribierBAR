@@ -173,7 +173,7 @@ async def chat_completions(request: Request):
 
 # --- Seafile -----------------------------------------------------------------
 
-libraries: dict[str, dict] = {}  # token -> {"dirs": set of paths, "files": {path: size}}
+libraries: dict[str, dict] = {}  # token -> {"dirs": set of paths, "files": {path: size}, "uploads": count}
 upload_links: dict[str, str] = {}  # link id -> token
 _SEAFILE_API = "/api/v2.1/via-repo-token"
 
@@ -188,7 +188,7 @@ def _library(request: Request) -> tuple[str, dict]:
 def _library_of(token: str) -> dict:
     if not token.startswith(("fake-rw-", "fake-ro-")):
         raise HTTPException(401)
-    return libraries.setdefault(token, {"dirs": {"/"}, "files": {}})
+    return libraries.setdefault(token, {"dirs": {"/"}, "files": {}, "uploads": 0})
 
 
 def _writable(token: str) -> None:
@@ -256,6 +256,7 @@ async def seafile_upload(link_id: str, file: UploadFile, parent_dir: str = Form(
     library = _library_of(token)
     if parent_dir not in library["dirs"]:
         raise HTTPException(400)
+    library["uploads"] += 1
     library["files"][f"{parent_dir.rstrip('/')}/{file.filename}"] = len(await file.read())
     return [{"name": file.filename}]
 
@@ -263,7 +264,7 @@ async def seafile_upload(link_id: str, file: UploadFile, parent_dir: str = Form(
 @app.get("/_fake/seafile/{token}")
 async def seafile_state(token: str):
     library = _library_of(token)
-    return {"dirs": sorted(library["dirs"]), "files": library["files"]}
+    return {"dirs": sorted(library["dirs"]), "files": library["files"], "uploads": library["uploads"]}
 
 
 @app.get("/_fake/requests")
