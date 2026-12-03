@@ -1,0 +1,55 @@
+{
+  "description": "Shared by transcriptFormats.test.ts and backend/tests/test_formats.py: the browser and the server render every transcript format to these exact strings (#362).",
+  "cases": [
+    {
+      "name": "names, an unnamed speaker, no speaker, an empty name, times past an hour, characters JSON escapes",
+      "mappings": {
+        "SPEAKER_00": "Dr. Müller",
+        "SPEAKER_02": ""
+      },
+      "utterances": [
+        {
+          "start": 0,
+          "end": 1500,
+          "text": "Guten Tag, willkommen.",
+          "speaker": "SPEAKER_00"
+        },
+        {
+          "start": 1500,
+          "end": 3723456,
+          "text": "Er sagte: \"Ja\" – oder?",
+          "speaker": "SPEAKER_01"
+        },
+        {
+          "start": 3723456,
+          "end": 3725000,
+          "text": "Ohne Sprecher 🎙️ C:\\temp\tTab",
+          "speaker": null
+        },
+        {
+          "start": 3725000,
+          "end": 3726001,
+          "text": "Leerer Name",
+          "speaker": "SPEAKER_02"
+        }
+      ],
+      "expected": {
+        "txt": "Dr. Müller: Guten Tag, willkommen.\nSPEAKER_01: Er sagte: \"Ja\" – oder?\nOhne Sprecher 🎙️ C:\\temp\tTab\nSPEAKER_02: Leerer Name",
+        "srt": "1\n00:00:00,000 --> 00:00:01,500\n[Dr. Müller]: Guten Tag, willkommen.\n\n2\n00:00:01,500 --> 01:02:03,456\n[SPEAKER_01]: Er sagte: \"Ja\" – oder?\n\n3\n01:02:03,456 --> 01:02:05,000\nOhne Sprecher 🎙️ C:\\temp\tTab\n\n4\n01:02:05,000 --> 01:02:06,001\n[SPEAKER_02]: Leerer Name",
+        "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:01.500\n[Dr. Müller]: Guten Tag, willkommen.\n\n00:00:01.500 --> 01:02:03.456\n[SPEAKER_01]: Er sagte: \"Ja\" – oder?\n\n01:02:03.456 --> 01:02:05.000\nOhne Sprecher 🎙️ C:\\temp\tTab\n\n01:02:05.000 --> 01:02:06.001\n[SPEAKER_02]: Leerer Name",
+        "json": "[\n  {\n    \"start\": 0,\n    \"end\": 1500,\n    \"text\": \"Guten Tag, willkommen.\",\n    \"speaker\": \"Dr. Müller\"\n  },\n  {\n    \"start\": 1500,\n    \"end\": 3723456,\n    \"text\": \"Er sagte: \\\"Ja\\\" – oder?\",\n    \"speaker\": \"SPEAKER_01\"\n  },\n  {\n    \"start\": 3723456,\n    \"end\": 3725000,\n    \"text\": \"Ohne Sprecher 🎙️ C:\\\\temp\\tTab\",\n    \"speaker\": null\n  },\n  {\n    \"start\": 3725000,\n    \"end\": 3726001,\n    \"text\": \"Leerer Name\",\n    \"speaker\": \"SPEAKER_02\"\n  }\n]"
+      }
+    },
+    {
+      "name": "no utterances",
+      "mappings": {},
+      "utterances": [],
+      "expected": {
+        "txt": "",
+        "srt": "",
+        "vtt": "WEBVTT\n\n",
+        "json": "[]"
+      }
+    }
+  ]
+}

@@ -521,7 +521,7 @@ async def test_export_each_format_applies_speaker_mappings():
     assert "00:00:01.500 --> 00:00:03.000\n[SPEAKER_01]: General Kenobi" in vtt.text
 
     assert txt.headers["content-type"].startswith("text/plain")
-    assert txt.text == "[Obi-Wan]: Hello there\n[SPEAKER_01]: General Kenobi"
+    assert txt.text == "Obi-Wan: Hello there\nSPEAKER_01: General Kenobi"
 
     assert js.headers["content-type"].startswith("application/json")
     assert js.json() == [{**_UTTS[0], "speaker": "Obi-Wan"}, _UTTS[1]]
