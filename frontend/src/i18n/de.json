@@ -76,6 +76,21 @@
         "revokeFailed": "Der Token konnte nicht widerrufen werden.",
         "listFailed": "Die Tokens konnten nicht geladen werden."
       }
+    },
+    "seafile": {
+      "title": "In {{name}} speichern",
+      "explanation": "Verbinden Sie eine {{name}}-Bibliothek, um fertige Transkriptionen dort zu speichern. Öffnen Sie in {{name}} das Menü der Bibliothek, wählen Sie Erweitert und dann API-Token, und erstellen Sie ein Token mit Lese- und Schreibrechten. Fügen Sie es unten ein.",
+      "tokenLabel": "API-Token der Bibliothek",
+      "folderLabel": "Ordner",
+      "formatsLegend": "Formate",
+      "optionsLegend": "Optionen",
+      "includeAudio": "Aufnahme einbeziehen",
+      "autoSave": "Automatisch speichern, wenn eine Transkription fertig ist",
+      "connect": "Verbinden",
+      "saveChanges": "Änderungen speichern",
+      "disconnect": "Trennen",
+      "disconnectConfirm": "Verbindung zu {{name}} trennen? Dort bereits gespeicherte Dateien bleiben erhalten.",
+      "openFolder": "{{folder}} öffnen"
     }
   },
   "transcription": {
@@ -585,5 +600,21 @@
     "verifying": "Einladung wird geprüft…",
     "redirecting": "Weiterleitung zur Kontoeinrichtung…",
     "error_title": "Diese Einladung ist ungültig"
+  },
+  "seafile": {
+    "errors": {
+      "seafile_unauthorized": "Das API-Token der Bibliothek ist ungültig oder wurde widerrufen. Erstellen Sie in {{name}} ein neues.",
+      "seafile_read_only": "Das API-Token der Bibliothek erlaubt nur Lesen. Es benötigt Lese- und Schreibrechte.",
+      "seafile_not_found": "Die Bibliothek oder der Ordner wurde nicht gefunden.",
+      "seafile_quota_exceeded": "Die Bibliothek hat ihr Speicherkontingent überschritten.",
+      "seafile_too_large": "Es ist zu viel, um es auf einmal zu speichern.",
+      "seafile_unreachable": "{{name}} war nicht erreichbar.",
+      "seafile_interrupted": "Das Speichern wurde durch einen Neustart unterbrochen. Versuchen Sie es erneut.",
+      "seafile_not_connected": "Es ist keine Bibliothek verbunden.",
+      "seafile_save_in_progress": "Es läuft bereits ein Speichervorgang.",
+      "seafile_invalid_folder": "Der Ordnername ist nicht gültig.",
+      "seafile_invalid_file": "Eine Datei konnte nicht gespeichert werden, weil ihr Name oder Inhalt nicht gültig ist.",
+      "seafile_failed": "Das Speichern in {{name}} ist fehlgeschlagen."
+    }
   }
 }

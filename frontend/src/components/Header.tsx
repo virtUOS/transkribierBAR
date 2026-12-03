@@ -11,6 +11,7 @@ export function Header() {
   const config = useStore((s) => s.config)
   const tokenAttention = useStore((s) => s.tokenAttention)
   const tokensEnabled = !!config?.api_tokens_enabled
+  const showSettings = tokensEnabled || !!config?.seafile_enabled
   const [burgerOpen, setBurgerOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -125,7 +126,7 @@ export function Header() {
         <button data-help="nav-presets" onClick={openPresets} className={buttonClass}>
           {t('nav.presets')}
         </button>
-        {config?.api_tokens_enabled && (
+        {showSettings && (
           <button data-help="nav-settings" onClick={openSettings} title={settingsTitle} className={buttonClass}>
             {settingsLabel}
           </button>
@@ -191,7 +192,7 @@ export function Header() {
             >
               {t('nav.presets')}
             </button>
-            {config?.api_tokens_enabled && (
+            {showSettings && (
               <button
                 type="button"
                 role="menuitem"

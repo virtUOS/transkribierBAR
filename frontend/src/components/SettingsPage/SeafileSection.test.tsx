@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { useStore } from '../../store'
+import i18n from '../../i18n'
+import { api, ApiError } from '../../api/client'
+import type { SeafileConnection } from '../../api/types'
+import { SeafileSection } from './SeafileSection'
+
+vi.mock('../../api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/client')>()),
+  api: {
+    getSeafileConnection: vi.fn(),
+    saveSeafileConnection: vi.fn(),
+    deleteSeafileConnection: vi.fn(),
+  },
+}))
+
+const none: SeafileConnection = {
+  connected: false, repo_name: null, folder: null, formats: [], include_audio: false,
+  auto_save: false, error_code: null, folder_url: null,
+}
+const connected: SeafileConnection = {
+  connected: true, repo_name: 'My Library', folder: '/transkribierBAR', formats: ['txt', 'srt'],
+  include_audio: true, auto_save: true, error_code: null, folder_url: 'https://seafile.example/library/1/',
+}
+
+const initialState = useStore.getState()
+
+beforeEach(async () => {
+  vi.clearAllMocks()
+  useStore.setState(initialState, true)
+  useStore.setState({ config: { seafile_enabled: true, seafile_name: 'MyShare' } as never })
+  await i18n.changeLanguage('en')
+})
+
+describe('SeafileSection', () => {
+  it('renders nothing when Seafile is not enabled', () => {
+    useStore.setState({ config: { seafile_enabled: false, seafile_name: 'MyShare' } as never })
+    const { container } = render(<SeafileSection />)
+    expect(container).toBeEmptyDOMElement()
+    expect(api.getSeafileConnection).not.toHaveBeenCalled()
+  })
+
+  it('connects with the token and options, then shows the library and folder link', async () => {
+    vi.mocked(api.getSeafileConnection).mockResolvedValue(none)
+    vi.mocked(api.saveSeafileConnection).mockResolvedValue(connected)
+    render(<SeafileSection />)
+    const connect = await screen.findByRole('button', { name: 'Connect' })
+    expect(connect).toBeDisabled()
+    expect(screen.getByLabelText('Library API token')).toHaveAttribute('type', 'password')
+    expect(screen.getByLabelText('Folder')).toHaveValue('/transkribierBAR')
+    fireEvent.change(screen.getByLabelText('Library API token'), { target: { value: 'secret' } })
+    fireEvent.click(screen.getByLabelText('SRT'))
+    fireEvent.click(screen.getByLabelText('Include the recording'))
+    fireEvent.click(screen.getByLabelText('Save automatically when a transcription finishes'))
+    fireEvent.click(connect)
+    await waitFor(() => expect(api.saveSeafileConnection).toHaveBeenCalledWith({
+      token: 'secret', folder: '/transkribierBAR', formats: ['txt', 'srt'], include_audio: true, auto_save: true,
+    }))
+    expect(await screen.findByText('My Library')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: /transkribierBAR/ })
+    expect(link).toHaveAttribute('href', connected.folder_url)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  it('keeps at least one format selected', async () => {
+    vi.mocked(api.getSeafileConnection).mockResolvedValue(none)
+    render(<SeafileSection />)
+    const txt = await screen.findByLabelText('TXT')
+    expect(txt).toBeChecked()
+    fireEvent.click(txt)
+    expect(txt).toBeChecked()
+  })
+
+  it('shows the read-only message and keeps the form on a 422', async () => {
+    vi.mocked(api.getSeafileConnection).mockResolvedValue(none)
+    vi.mocked(api.saveSeafileConnection).mockRejectedValue(new ApiError(422, 'x', 'seafile_read_only'))
+    render(<SeafileSection />)
+    fireEvent.change(await screen.findByLabelText('Library API token'), { target: { value: 'secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('read-write')
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeEnabled()
+    expect(screen.getByLabelText('Library API token')).toHaveValue('secret')
+  })
+
+  it('shows the generic failure for a network error', async () => {
+    vi.mocked(api.getSeafileConnection).mockResolvedValue(none)
+    vi.mocked(api.saveSeafileConnection).mockRejectedValue(new TypeError('network'))
+    render(<SeafileSection />)
+    fireEvent.change(await screen.findByLabelText('Library API token'), { target: { value: 's' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Saving to MyShare failed.')
+  })
+
+  it('saves changes without a token and always sends the folder', async () => {
+    vi.mocked(api.getSeafileConnection).mockResolvedValue(connected)
+    vi.mocked(api.saveSeafileConnection).mockResolvedValue({ ...connected, auto_save: false })
+    render(<SeafileSection />)
+    await screen.findByText('My Library')
+    fireEvent.click(screen.getByLabelText('Save automatically when a transcription finishes'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.saveSeafileConnection).toHaveBeenCalledWith({
+      folder: '/transkribierBAR', formats: ['txt', 'srt'], include_audio: true, auto_save: false,
+    }))
+  })
+
+  it('disconnects only after confirmation', async () => {
+    vi.mocked(api.getSeafileConnection).mockResolvedValue(connected)
+    vi.mocked(api.deleteSeafileConnection).mockResolvedValue()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    render(<SeafileSection />)
+    const button = await screen.findByRole('button', { name: 'Disconnect' })
+    fireEvent.click(button)
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(api.deleteSeafileConnection).not.toHaveBeenCalled()
+    fireEvent.click(button)
+    await waitFor(() => expect(api.deleteSeafileConnection).toHaveBeenCalledOnce())
+    expect(await screen.findByRole('button', { name: 'Connect' })).toBeInTheDocument()
+  })
+
+  it('shows the reconnect message and a token field when the connection has an error', async () => {
+    vi.mocked(api.getSeafileConnection).mockResolvedValue({ ...connected, error_code: 'seafile_unauthorized' })
+    vi.mocked(api.saveSeafileConnection).mockResolvedValue(connected)
+    render(<SeafileSection />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('invalid or was revoked')
+    fireEvent.change(screen.getByLabelText('Library API token'), { target: { value: 'new' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.saveSeafileConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ token: 'new', folder: '/transkribierBAR' }),
+    ))
+  })
+
+  it('renders German text', async () => {
+    await i18n.changeLanguage('de')
+    vi.mocked(api.getSeafileConnection).mockResolvedValue(none)
+    render(<SeafileSection />)
+    expect(await screen.findByRole('button', { name: 'Verbinden' })).toBeInTheDocument()
+  })
+})

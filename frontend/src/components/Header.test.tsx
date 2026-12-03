@@ -151,3 +151,25 @@ describe('Header token attention mark', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 })
+
+describe('Header Settings entry', () => {
+  afterEach(() => {
+    useStore.setState({ config: null })
+  })
+
+  it('shows Settings when only the Seafile save is enabled', () => {
+    useStore.setState({ config: { api_tokens_enabled: false, seafile_enabled: true } as ConfigResponse })
+    render(<Header />)
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeInTheDocument()
+  })
+
+  it('hides Settings when neither API tokens nor Seafile are enabled', () => {
+    useStore.setState({ config: { api_tokens_enabled: false, seafile_enabled: false } as ConfigResponse })
+    render(<Header />)
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(screen.queryByRole('menuitem', { name: 'Settings' })).not.toBeInTheDocument()
+  })
+})
