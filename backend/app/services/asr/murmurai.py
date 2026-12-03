@@ -43,7 +43,7 @@ class MurmurAIBackend(ASRBackend):
             data["hotwords"] = ts.hotwords
 
         async with httpx.AsyncClient(timeout=300) as client:
-            with open(file_path, "rb") as f:
+            with open(file_path, "rb") as f:  # noqa: ASYNC230  # httpx reads a multipart file with blocking read()s anyway
                 response = await client.post(
                     f"{self.base_url}/v1/transcript",
                     headers=self.headers,

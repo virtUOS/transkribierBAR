@@ -3,9 +3,11 @@ import mimetypes
 import os
 import re
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
+
+import anyio
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -124,16 +126,9 @@ async def cleanup_remote_jobs(job_ids: list[str]) -> None:
         await backend.cleanup(job_id)
 
 
-async def delete_orphaned_media(now: float | None = None, temp_path: str | None = None) -> int:
-    """Delete old upload files in temp_path (default TEMP_PATH) that no files row references; return the count."""
-    if temp_path is None:
-        temp_path = settings.TEMP_PATH
-    cutoff = (time.time() if now is None else now) - ORPHAN_MIN_AGE_HOURS * 3600
-    async with get_db() as db:
-        cursor = await db.execute("SELECT file_path, mp3_path FROM files")
-        referenced = {
-            os.path.realpath(p) for row in await cursor.fetchall() for p in (row["file_path"], row["mp3_path"]) if p
-        }
+def _delete_unreferenced_uploads(temp_path: str, cutoff: float, paths: list[str]) -> int:
+    """The file system part of delete_orphaned_media, which runs it in a worker thread."""
+    referenced = {os.path.realpath(p) for p in paths}
     deleted = 0
     for entry in os.scandir(temp_path):
         if not _UPLOAD_NAME_RE.match(entry.name) or not entry.is_file(follow_symlinks=False):
@@ -146,6 +141,19 @@ async def delete_orphaned_media(now: float | None = None, temp_path: str | None 
         except OSError:
             pass
     return deleted
+
+
+async def delete_orphaned_media(now: float | None = None, temp_path: str | None = None) -> int:
+    """Delete old upload files in temp_path (default TEMP_PATH) that no files row references; return the count."""
+    if temp_path is None:
+        temp_path = settings.TEMP_PATH
+    cutoff = (time.time() if now is None else now) - ORPHAN_MIN_AGE_HOURS * 3600
+    async with get_db() as db:
+        cursor = await db.execute("SELECT file_path, mp3_path FROM files")
+        paths = [p for row in await cursor.fetchall() for p in (row["file_path"], row["mp3_path"]) if p]
+    # Resolving every stored path and scanning the upload directory touch the disk once
+    # per file: off the event loop, so requests are not held up meanwhile.
+    return await asyncio.to_thread(_delete_unreferenced_uploads, temp_path, cutoff, paths)
 
 
 async def cleanup_old_files():
@@ -173,11 +181,9 @@ async def cleanup_old_files():
                 rows = await cursor.fetchall()
                 for row in rows:
                     for path in [row["file_path"], row["mp3_path"]]:
-                        if path and os.path.exists(path):
-                            try:
-                                os.unlink(path)
-                            except OSError:
-                                pass
+                        if path:
+                            with suppress(OSError):
+                                await anyio.Path(path).unlink(missing_ok=True)
 
                 # Remember the job ids: once the rows go, so do they. A remote copy
                 # already deleted answers 404, which counts as done.
@@ -274,7 +280,7 @@ async def lifespan(app: FastAPI):
         )
         rows = await cursor.fetchall()
         for row in rows:
-            if row["file_path"] and os.path.exists(row["file_path"]):
+            if row["file_path"] and await anyio.Path(row["file_path"]).exists():
                 video = await has_video_stream(row["file_path"])
             else:
                 video = False
@@ -352,7 +358,7 @@ def mount_spa(app: FastAPI, static_dir: str) -> None:
         # guide's raw templates are left to public_pages, which fills them in and
         # adds the CSP; lower() also catches /HANDBUCH on case-insensitive disks.
         candidate = safe_static_file(static_dir, full_path)
-        if candidate and os.path.relpath(candidate, root).split(os.sep)[0].lower() != "handbuch":
+        if candidate and os.path.relpath(candidate, root).split(os.sep)[0].lower() != "handbuch":  # noqa: ASYNC240  # two resolved absolute paths: string work only
             return FileResponse(candidate)
         # index.html must not be cached: browsers applying heuristic freshness
         # would serve a stale shell after logout, bypassing the auth proxy and
