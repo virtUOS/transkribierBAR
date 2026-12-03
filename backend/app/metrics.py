@@ -222,6 +222,15 @@ seafile_saves_total = _counter(
     "Saves to the user's Seafile library",
     ["trigger", "result"],  # trigger: auto | manual; result: ok | failed
 )
+seafile_connections = (
+    Gauge(
+        "transcription_seafile_connections",
+        "Users with a connected Seafile library",
+        ["auto_save"],  # on | off
+    )
+    if _enabled
+    else None
+)
 
 
 # --- Helper for safe instrumentation ---
