@@ -256,6 +256,9 @@ def test_check_manual_files_sanitizes_names():
         ([TextFile("x.exe", "")], "seafile_invalid_file"),
         ([TextFile("noextension", "")], "seafile_invalid_file"),
         ([TextFile("🎙.txt", "")], "seafile_invalid_file"),
+        # Lone surrogates: JS strings can hold them, JSON.stringify escapes them and pydantic accepts them.
+        ([TextFile("talk\ud800.txt", "")], "seafile_invalid_file"),
+        ([TextFile("talk.txt", "split emoji \ud83c")], "seafile_invalid_file"),
         ([TextFile(f"f{i}.txt", "") for i in range(MAX_FILES + 1)], "seafile_too_large"),
         (
             [TextFile("a.txt", "x" * (11 * 1024 * 1024)), TextFile("b.txt", "x" * (10 * 1024 * 1024))],
@@ -590,6 +593,38 @@ async def test_manual_save_rejects_bad_files():
         got = await c.get("/api/seafile/transcriptions/t1", headers=ALICE)
     assert got.json() == {"status": "none", "saved_at": None, "error_code": None, "folder_url": None}
     assert not seafile_export._running_saves
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "file",
+    [{"name": "talk\ud800.txt", "content": "Hello"}, {"name": "talk.txt", "content": "Hello \ud800"}],
+)
+async def test_manual_save_refuses_invalid_unicode(file):
+    await _seed()
+    await _connect()
+    # Escaped as the browser's JSON.stringify sends a lone surrogate.
+    body = json.dumps({"files": [file]})
+    async with _client() as c:
+        r = await c.post(
+            "/api/seafile/transcriptions/t1/save",
+            content=body,
+            headers={**ALICE, "Content-Type": "application/json"},
+        )
+    assert r.status_code == 422
+    assert r.json()["code"] == "seafile_invalid_file"
+    assert await _export() is None
+
+
+@pytest.mark.asyncio
+async def test_manual_save_answers_any_other_refusal_as_invalid_file(monkeypatch):
+    await _seed()
+    await _connect()
+    monkeypatch.setattr(seafile_router, "check_manual_files", MagicMock(side_effect=ValueError("something else")))
+    async with _client() as c:
+        r = await c.post("/api/seafile/transcriptions/t1/save", json={"files": []}, headers=ALICE)
+    assert r.status_code == 422
+    assert r.json()["code"] == "seafile_invalid_file"
 
 
 @pytest.mark.asyncio

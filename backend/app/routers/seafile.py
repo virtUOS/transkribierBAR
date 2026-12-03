@@ -131,7 +131,7 @@ async def delete_seafile_connection(user: UserInfo = Depends(get_session_user)):
 
 
 _FILE_MESSAGES = {
-    "seafile_invalid_file": "Only .txt, .srt, .vtt, .json and .md files can be saved.",
+    "seafile_invalid_file": "A file name or content is not valid; only .txt, .srt, .vtt, .json and .md can be saved.",
     "seafile_too_large": f"At most {MAX_FILES} files and {MAX_TEXT_BYTES // (1024 * 1024)} MB can be saved at once.",
 }
 
@@ -163,7 +163,10 @@ async def save_to_seafile(transcription_id: str, body: SeafileSaveRequest, user:
         files = check_manual_files([TextFile(f.name, f.content) for f in body.files])
     except ValueError as err:
         code = str(err)
-        return _coded(422, _FILE_MESSAGES[code], code)
+        detail = _FILE_MESSAGES.get(code)
+        if detail is None:
+            code, detail = "seafile_invalid_file", _FILE_MESSAGES["seafile_invalid_file"]
+        return _coded(422, detail, code)
     if not await start_save(transcription_id, user.id, "manual", files):
         return _coded(409, "This transcription is being saved already.", "seafile_save_in_progress")
     async with get_db() as db:

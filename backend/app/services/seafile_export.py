@@ -73,11 +73,17 @@ def check_manual_files(files: Sequence[TextFile]) -> list[TextFile]:
     checked = []
     total = 0
     for f in files:
+        try:
+            # A lone surrogate (a JS string split inside an emoji) has no UTF-8 form.
+            f.name.encode()
+            size = len(f.content.encode())
+        except UnicodeEncodeError:
+            raise ValueError("seafile_invalid_file") from None
         name = safe_name(f.name)
         _, dot, extension = name.rpartition(".")
         if not dot or extension.lower() not in ALLOWED_EXTENSIONS:
             raise ValueError("seafile_invalid_file")
-        total += len(f.content.encode())
+        total += size
         if total > MAX_TEXT_BYTES:
             raise ValueError("seafile_too_large")
         checked.append(TextFile(name, f.content))
