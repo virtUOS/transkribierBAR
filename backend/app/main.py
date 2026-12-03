@@ -47,6 +47,9 @@ from app.routers import (
 from app.routers import (
     invitations as invitations_router,
 )
+from app.routers import (
+    seafile as seafile_router,
+)
 from app.services import support_assistant
 from app.services.api_tokens import cleanup_stale_tokens, count_active_tokens
 from app.services.asr import get_asr_backend
@@ -347,6 +350,8 @@ if settings.ENABLE_API_TOKENS:
 # mount to a startup-time flag that tests reload.
 app.include_router(invitations_router.router)
 app.include_router(assistant_router.router)
+# Mounted unconditionally; a dependency answers 404 when ENABLE_SEAFILE is off.
+app.include_router(seafile_router.router)
 
 
 def safe_static_file(static_dir: str, rel: str) -> str | None:

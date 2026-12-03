@@ -7,6 +7,7 @@ for the caller that talks to Seafile; it is not logged and not part of any excep
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -31,6 +32,11 @@ class SeafileConnection:
     auto_save: bool
     error_code: str | None
     token: str | None  # None when it cannot be decrypted
+
+
+def folder_url(repo_id: str, repo_name: str, path: str) -> str:
+    """The web URL of a folder in the library."""
+    return f"{settings.SEAFILE_URL}/library/{repo_id}/{quote(repo_name)}{quote(path)}"
 
 
 def _fernet() -> Fernet:
