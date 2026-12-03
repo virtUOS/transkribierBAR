@@ -13,8 +13,7 @@ SEGMENTS = [
     {"start": 1.25, "end": 2.5, "text": "Welt"},
 ]
 # With align=true the server nests the list: {"segments": [...], "word_segments": [...]}.
-PAYLOAD = {"text": "Hallo Welt", "language": "de",
-           "segments": {"segments": SEGMENTS, "word_segments": []}}
+PAYLOAD = {"text": "Hallo Welt", "language": "de", "segments": {"segments": SEGMENTS, "word_segments": []}}
 
 
 @pytest.fixture
@@ -36,12 +35,20 @@ def _ts(**kw):
 
 
 def test_form_data_full():
-    ts = TranscriptionSettings(language="de", model="large-v3", min_speakers=1, max_speakers=3,
-                               initial_prompt="Kontext", hotwords="Osnabrück")
+    ts = TranscriptionSettings(
+        language="de", model="large-v3", min_speakers=1, max_speakers=3, initial_prompt="Kontext", hotwords="Osnabrück"
+    )
     assert WhisperXBackend._form_data(ts) == {
-        "model": "large-v3", "language": "de", "prompt": "Kontext", "hotwords": "Osnabrück",
-        "response_format": "verbose_json", "align": "true", "suppress_numerals": "false",
-        "diarize": "true", "min_speakers": "1", "max_speakers": "3",
+        "model": "large-v3",
+        "language": "de",
+        "prompt": "Kontext",
+        "hotwords": "Osnabrück",
+        "response_format": "verbose_json",
+        "align": "true",
+        "suppress_numerals": "false",
+        "diarize": "true",
+        "min_speakers": "1",
+        "max_speakers": "3",
     }
 
 
@@ -96,7 +103,9 @@ async def test_result_parsing(backend, audio):
     assert (await backend.get_status(job)).status == "completed"
     result = await backend.get_result(job)
     assert [(u.start, u.end, u.text, u.speaker) for u in result.utterances] == [
-        (0, 1250, "Hallo", "SPEAKER_00"), (1250, 2500, "Welt", None)]
+        (0, 1250, "Hallo", "SPEAKER_00"),
+        (1250, 2500, "Welt", None),
+    ]
     assert result.text == "Hallo Welt"
     assert result.language == "de"
 
@@ -113,8 +122,9 @@ async def test_text_fallback_joins_segments(backend, audio):
 @pytest.mark.asyncio
 async def test_segment_missing_fields_defaults(backend, audio):
     with respx.mock:
-        respx.post(URL).mock(return_value=httpx.Response(
-            200, json={"segments": {"segments": [{"text": "x"}], "word_segments": []}}))
+        respx.post(URL).mock(
+            return_value=httpx.Response(200, json={"segments": {"segments": [{"text": "x"}], "word_segments": []}})
+        )
         job = await backend.submit(audio, _ts())
     result = await backend.get_result(job)
     assert [(u.start, u.end, u.text, u.speaker) for u in result.utterances] == [(0, 0, "x", None)]
@@ -123,8 +133,7 @@ async def test_segment_missing_fields_defaults(backend, audio):
 @pytest.mark.asyncio
 async def test_http_status_error_becomes_failed_job(backend, audio):
     with respx.mock:
-        respx.post(URL).mock(return_value=httpx.Response(
-            422, json={"detail": "max_speakers must be >= min_speakers"}))
+        respx.post(URL).mock(return_value=httpx.Response(422, json={"detail": "max_speakers must be >= min_speakers"}))
         job = await backend.submit(audio, _ts())
     status = await backend.get_status(job)
     assert status.status == "failed"
@@ -173,8 +182,7 @@ async def test_cleanup_is_noop(backend):
 @pytest.mark.asyncio
 async def test_flat_segments_for_silence(backend, audio):
     with respx.mock:
-        respx.post(URL).mock(return_value=httpx.Response(
-            200, json={"language": "de", "segments": []}))
+        respx.post(URL).mock(return_value=httpx.Response(200, json={"language": "de", "segments": []}))
         job = await backend.submit(audio, _ts())
     result = await backend.get_result(job)
     assert result.utterances == []
@@ -184,8 +192,9 @@ async def test_flat_segments_for_silence(backend, audio):
 @pytest.mark.asyncio
 async def test_flat_segments_list_still_parsed(backend, audio):
     with respx.mock:
-        respx.post(URL).mock(return_value=httpx.Response(
-            200, json={"segments": [{"start": 0.0, "end": 1.0, "text": "Hi"}]}))
+        respx.post(URL).mock(
+            return_value=httpx.Response(200, json={"segments": [{"start": 0.0, "end": 1.0, "text": "Hi"}]})
+        )
         job = await backend.submit(audio, _ts())
     result = await backend.get_result(job)
     assert [(u.start, u.end, u.text) for u in result.utterances] == [(0, 1000, "Hi")]
@@ -221,7 +230,9 @@ async def test_submit_cancelled_leaves_no_status(backend, audio):
     """A delete mid-request cancels submit(); the job's in-memory status must not linger."""
     import asyncio
     from unittest.mock import patch
+
     from app.services.asr import whisperx as module
+
     started = asyncio.Event()
 
     async def _hang(file_path, ts):
@@ -244,6 +255,7 @@ async def test_cleanup_drops_in_memory_entries(backend):
     """A task cancelled between submit() and get_result() (#309) must not leave the transcript behind."""
     from app.models import TranscriptionResult
     from app.services.asr import whisperx as module
+
     module._results["j1"] = TranscriptionResult(id="j1", status="completed", text="secret")
     module._statuses["j1"] = "completed"
     module._errors["j1"] = "x"

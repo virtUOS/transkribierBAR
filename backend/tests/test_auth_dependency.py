@@ -1,13 +1,13 @@
 import pytest
-from httpx import AsyncClient, ASGITransport
-from fastapi import FastAPI, Depends
+from fastapi import Depends, FastAPI
+from httpx import ASGITransport, AsyncClient
 
+from app import config as config_module
+from app.database import get_db
 from app.dependencies import get_current_user
 from app.main import app
 from app.models import UserInfo
-from app.database import get_db
 from app.services.api_tokens import create_token
-from app import config as config_module
 
 
 def _mini_app() -> FastAPI:
@@ -88,8 +88,7 @@ async def test_non_tw_bearer_falls_through(monkeypatch):
     async with AsyncClient(transport=transport, base_url="http://test") as c:
         r = await c.get(
             "/whoami",
-            headers={"Authorization": "Bearer eyJ.jwt.token",
-                     "X-Auth-Request-User": "u1"},
+            headers={"Authorization": "Bearer eyJ.jwt.token", "X-Auth-Request-User": "u1"},
         )
     assert r.status_code == 200
     assert r.json()["id"] == "u1"
@@ -209,11 +208,14 @@ async def test_invitation_mode_allows_returning_user(monkeypatch):
 @pytest.mark.asyncio
 async def test_invitation_mode_accepts_pending_invitation_on_first_login(monkeypatch):
     from app.services.invitations import create_invitation
+
     monkeypatch.setattr(config_module.settings, "INVITATION_MODE", True)
     monkeypatch.setattr(config_module.settings, "ADMIN_EMAILS", [])
     async with get_db() as db:
         await create_invitation(
-            db, email="invited@example.com", created_by="admin@example.com",
+            db,
+            email="invited@example.com",
+            created_by="admin@example.com",
         )
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:
         resp = await c.get(
@@ -237,12 +239,15 @@ async def test_invitation_mode_accepts_pending_invitation_on_first_login(monkeyp
 
 @pytest.mark.asyncio
 async def test_invitation_mode_allows_second_login_after_acceptance(monkeypatch):
-    from app.services.invitations import create_invitation, accept_invitation
+    from app.services.invitations import accept_invitation, create_invitation
+
     monkeypatch.setattr(config_module.settings, "INVITATION_MODE", True)
     monkeypatch.setattr(config_module.settings, "ADMIN_EMAILS", [])
     async with get_db() as db:
         inv = await create_invitation(
-            db, email="repeat@example.com", created_by="admin@example.com",
+            db,
+            email="repeat@example.com",
+            created_by="admin@example.com",
         )
         await accept_invitation(db, raw_token=inv["token"], user_id="sub-repeat")
     # No users row yet — accept_invitation only updates invitations.

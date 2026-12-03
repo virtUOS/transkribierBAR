@@ -2,7 +2,7 @@ import logging
 
 from uvicorn.logging import AccessFormatter
 
-from app.log_redaction import install_token_redaction, TokenRedactingFilter
+from app.log_redaction import TokenRedactingFilter, install_token_redaction
 
 
 def _record(msg, args):

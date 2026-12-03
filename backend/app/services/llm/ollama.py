@@ -15,7 +15,10 @@ class OllamaProvider(LLMProvider):
         self._model = settings.LLM_MODEL or "llama3"
 
     async def _chat(
-        self, system: str, user: str, operation: str = "analysis",
+        self,
+        system: str,
+        user: str,
+        operation: str = "analysis",
         max_tokens: int | None = None,
     ) -> str:
         payload = {
@@ -41,14 +44,10 @@ class OllamaProvider(LLMProvider):
             track_llm_tokens(settings.LLM_PROVIDER, self._model, operation, payload)
             if max_tokens is not None and payload.get("done_reason") == "length":
                 # num_predict cut the reply; refuse it before a parser does.
-                raise OutputLimitExceeded(
-                    f"The language model's {operation} reply was truncated at the output limit."
-                )
+                raise OutputLimitExceeded(f"The language model's {operation} reply was truncated at the output limit.")
             return payload["message"]["content"]
 
-    async def stream_chat(
-        self, messages: list[dict], operation: str, max_tokens: int
-    ) -> AsyncIterator[str]:
+    async def stream_chat(self, messages: list[dict], operation: str, max_tokens: int) -> AsyncIterator[str]:
         # Ollama silently truncates the prompt to its default context window, so size
         # it from the prompt (~3 characters per token, plus the reply and headroom).
         total_chars = sum(len(m.get("content") or "") for m in messages)
@@ -62,9 +61,7 @@ class OllamaProvider(LLMProvider):
         }
         final: dict | None = None
         async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT) as client:
-            async with client.stream(
-                "POST", f"{self._base_url}/api/chat", json=payload
-            ) as response:
+            async with client.stream("POST", f"{self._base_url}/api/chat", json=payload) as response:
                 response.raise_for_status()
                 async for line in response.aiter_lines():
                     if not line.strip():
@@ -82,16 +79,10 @@ class OllamaProvider(LLMProvider):
             raise RuntimeError("The Ollama stream ended before the reply was complete.")
         track_llm_tokens(settings.LLM_PROVIDER, self._model, operation, final)
         if final.get("done_reason") == "length":
-            raise OutputLimitExceeded(
-                f"The language model's {operation} reply was truncated at the output limit."
-            )
+            raise OutputLimitExceeded(f"The language model's {operation} reply was truncated at the output limit.")
 
-    async def _json_chat(
-        self, system: str, user: str, operation: str, max_tokens: int | None = None
-    ) -> dict:
-        return reject_schema_echo(
-            json.loads(await self._chat(system, user, operation, max_tokens))
-        )
+    async def _json_chat(self, system: str, user: str, operation: str, max_tokens: int | None = None) -> dict:
+        return reject_schema_echo(json.loads(await self._chat(system, user, operation, max_tokens)))
 
     async def _consolidate_refinement_summaries(self, summaries: list[str]) -> str:
         return await self._chat(
@@ -104,12 +95,13 @@ class OllamaProvider(LLMProvider):
 
     async def generate_title(self, transcript: str) -> str:
         result = await self._chat(
-            "Generate a short descriptive title (max 8 words) for the following transcript. Return ONLY the title text, nothing else. No quotes, no punctuation at the end.",
+            "Generate a short descriptive title (max 8 words) for the following transcript. "
+            "Return ONLY the title text, nothing else. No quotes, no punctuation at the end.",
             transcript[:2000],
             operation="title",
         )
         try:
             data = json.loads(result)
-            return str(data.get("title", data.get("text", result))).strip().strip('"\'')
+            return str(data.get("title", data.get("text", result))).strip().strip("\"'")
         except (json.JSONDecodeError, AttributeError):
-            return result.strip().strip('"\'')
+            return result.strip().strip("\"'")

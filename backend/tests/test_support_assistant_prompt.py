@@ -26,8 +26,14 @@ def test_situation_ends_with_the_note_for_no_open_transcription():
 
 
 def test_situation_ends_with_the_note_for_an_open_transcription():
-    situation = {"status": "failed", "error_code": "timeout", "error_message": "x",
-                 "language": None, "detected_language": None, "model": "large-v3"}
+    situation = {
+        "status": "failed",
+        "error_code": "timeout",
+        "error_message": "x",
+        "language": None,
+        "detected_language": None,
+        "model": "large-v3",
+    }
     p = sa.build_system_prompt("de", "detail", situation)
     assert p.rstrip().splitlines()[-1] == sa.OPEN_TRANSCRIPTION_NOTE
     assert sa.NO_OPEN_TRANSCRIPTION_NOTE not in p
@@ -97,13 +103,16 @@ async def test_situation_ignores_other_users_transcription():
 
 def test_situation_sanitises_message_and_skips_null_model():
     s = {
-        "status": "failed", "error_code": "asr_failed", "language": "de",
-        "detected_language": None, "model": None,
+        "status": "failed",
+        "error_code": "asr_failed",
+        "language": "de",
+        "detected_language": None,
+        "model": None,
         "error_message": "line one\n\n  line\ttwo " + "x" * 400,
     }
     p = sa.build_system_prompt("en", "detail", s)
     line = next(ln for ln in p.splitlines() if ln.startswith("- Error message: "))
-    msg = line[len("- Error message: "):]
+    msg = line[len("- Error message: ") :]
     assert msg.startswith("line one line two xxx")
     assert len(msg) == 301 and msg.endswith("…")
     assert "Speech recognition model" not in p

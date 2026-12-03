@@ -1,7 +1,10 @@
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
-from app.services.asr.murmurai import MurmurAIBackend
+
 from app.services.asr.base import TranscriptionSettings
+from app.services.asr.murmurai import MurmurAIBackend
+
 
 @pytest.mark.asyncio
 async def test_submit_sends_correct_params():
@@ -10,8 +13,15 @@ async def test_submit_sends_correct_params():
     mock_response.json.return_value = {"id": "job-123"}
     mock_response.raise_for_status = MagicMock()
 
-    with patch("app.services.asr.murmurai.httpx.AsyncClient") as MockClient, \
-         patch("builtins.open", MagicMock(return_value=MagicMock(__enter__=MagicMock(return_value=b""), __exit__=MagicMock(return_value=False)))):
+    with (
+        patch("app.services.asr.murmurai.httpx.AsyncClient") as MockClient,
+        patch(
+            "builtins.open",
+            MagicMock(
+                return_value=MagicMock(__enter__=MagicMock(return_value=b""), __exit__=MagicMock(return_value=False))
+            ),
+        ),
+    ):
         mock_client = AsyncMock()
         mock_client.post.return_value = mock_response
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -24,6 +34,7 @@ async def test_submit_sends_correct_params():
     assert job_id == "job-123"
     call_kwargs = mock_client.post.call_args
     assert "language_code" in call_kwargs.kwargs.get("data", {})
+
 
 @pytest.mark.asyncio
 async def test_get_status_maps_murmurai_status():
@@ -46,9 +57,14 @@ async def test_get_status_maps_murmurai_status():
 
 def _cleanup_errors():
     from prometheus_client import REGISTRY
-    return REGISTRY.get_sample_value(
-        "transcription_errors_total", {"error_type": "asr_cleanup_failed", "component": "asr"},
-    ) or 0.0
+
+    return (
+        REGISTRY.get_sample_value(
+            "transcription_errors_total",
+            {"error_type": "asr_cleanup_failed", "component": "asr"},
+        )
+        or 0.0
+    )
 
 
 @pytest.mark.asyncio
@@ -68,7 +84,8 @@ async def test_cleanup_deletes_the_remote_transcript():
         await backend.cleanup("job-123")
 
     mock_client.delete.assert_awaited_once_with(
-        f"{backend.base_url}/v1/transcript/job-123", headers=backend.headers,
+        f"{backend.base_url}/v1/transcript/job-123",
+        headers=backend.headers,
     )
 
 
@@ -76,10 +93,13 @@ async def test_cleanup_deletes_the_remote_transcript():
 async def test_cleanup_failure_is_counted_not_raised(capsys):
     """A failed remote delete must never fail the transcription that already succeeded."""
     import httpx
+
     backend = MurmurAIBackend()
 
-    with patch("app.services.asr.murmurai.httpx.AsyncClient") as MockClient, \
-         patch("app.services.asr.murmurai.CLEANUP_RETRY_DELAYS", (0, 0)):
+    with (
+        patch("app.services.asr.murmurai.httpx.AsyncClient") as MockClient,
+        patch("app.services.asr.murmurai.CLEANUP_RETRY_DELAYS", (0, 0)),
+    ):
         mock_client = AsyncMock()
         mock_client.delete.side_effect = httpx.ConnectError("asr down")
         mock_client.__aenter__ = AsyncMock(return_value=mock_client)
@@ -105,14 +125,17 @@ def _delete_client(*responses):
 
 def _response(status_code):
     import httpx
+
     return httpx.Response(status_code, request=httpx.Request("DELETE", "http://asr/v1/transcript/job-123"))
 
 
 async def _cleanup_with(*responses):
     backend = MurmurAIBackend()
     mock_client = _delete_client(*responses)
-    with patch("app.services.asr.murmurai.httpx.AsyncClient", return_value=mock_client), \
-         patch("app.services.asr.murmurai.CLEANUP_RETRY_DELAYS", (0, 0)):
+    with (
+        patch("app.services.asr.murmurai.httpx.AsyncClient", return_value=mock_client),
+        patch("app.services.asr.murmurai.CLEANUP_RETRY_DELAYS", (0, 0)),
+    ):
         before = _cleanup_errors()
         await backend.cleanup("job-123")
     return mock_client.delete.await_count, _cleanup_errors() - before

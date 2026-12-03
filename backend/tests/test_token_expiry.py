@@ -4,7 +4,7 @@ import email.policy
 import logging
 import smtplib
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -13,10 +13,8 @@ from prometheus_client import REGISTRY
 
 from app.database import get_db
 from app.main import cleanup_old_files
-from app.services.email import InvalidRecipientError
-from tests.test_asr_cleanup import _insert as _insert_file
-from tests.test_email import fake_relay, relay_settings
 from app.services import token_expiry
+from app.services.email import InvalidRecipientError
 from app.services.token_expiry import (
     build_expiry_message,
     expiry_warning,
@@ -24,8 +22,10 @@ from app.services.token_expiry import (
     parse_ts,
     send_expiry_reminders,
 )
+from tests.test_asr_cleanup import _insert as _insert_file
+from tests.test_email import fake_relay, relay_settings
 
-NOW = datetime(2027, 1, 1, 12, tzinfo=timezone.utc)
+NOW = datetime(2027, 1, 1, 12, tzinfo=UTC)
 FMT = "%Y-%m-%d %H:%M:%S"
 
 
@@ -143,8 +143,14 @@ async def _seed_token(
         "INSERT INTO api_tokens (id, user_id, name, prefix, token_hash, created_at, expires_at, revoked_at) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (
-            token_id, user_id, f"script-{token_id}", PREFIX, f"hash-{token_id}",
-            _ts(created), _ts(expires), _ts(now) if revoked else None,
+            token_id,
+            user_id,
+            f"script-{token_id}",
+            PREFIX,
+            f"hash-{token_id}",
+            _ts(created),
+            _ts(expires),
+            _ts(now) if revoked else None,
         ),
     )
     await db.commit()
@@ -162,9 +168,7 @@ def _counts(**kw) -> dict[str, int]:
 
 
 def _metric(result: str) -> float:
-    return REGISTRY.get_sample_value(
-        "transcription_api_token_expiry_reminders_total", {"result": result}
-    ) or 0.0
+    return REGISTRY.get_sample_value("transcription_api_token_expiry_reminders_total", {"result": result}) or 0.0
 
 
 @pytest.mark.asyncio
@@ -255,9 +259,7 @@ async def test_reminder_failure_retries_next_run_without_wider_notice(sender):
 
 @pytest.mark.asyncio
 async def test_reminder_gone_mailbox_is_recorded(sender):
-    sender.error = smtplib.SMTPRecipientsRefused(
-        {EMAIL: (550, b"5.1.1 <u1@example.com>: User unknown")}
-    )
+    sender.error = smtplib.SMTPRecipientsRefused({EMAIL: (550, b"5.1.1 <u1@example.com>: User unknown")})
     async with get_db() as db:
         await _seed_token(db, left_days=2)
         assert await send_expiry_reminders(db, now=NOW) == _counts(rejected=1)
@@ -331,6 +333,7 @@ async def test_reminder_malformed_address_does_not_abort_the_run(reminder_settin
     """The real sender: an unexpected error while sending to one address fails only
     that token. (Python 3.12's header parser raised AttributeError for "a@["; 3.15
     parses it.)"""
+
     def send_message(msg):
         if msg["To"] == "bad@example.com":
             raise AttributeError("'InvalidHeaderDefect' object has no attribute 'all_defects'")
@@ -339,20 +342,27 @@ async def test_reminder_malformed_address_does_not_abort_the_run(reminder_settin
     fake_smtp.send_message.side_effect = send_message
     fake_smtp.__enter__.return_value = fake_smtp
     smtp_settings = SimpleNamespace(
-        SMTP_HOST="smtp.example.com", SMTP_PORT=587, SMTP_STARTTLS=False,
-        SMTP_USER="", SMTP_PASSWORD="", SMTP_FROM="noreply@example.com",
+        SMTP_HOST="smtp.example.com",
+        SMTP_PORT=587,
+        SMTP_STARTTLS=False,
+        SMTP_USER="",
+        SMTP_PASSWORD="",
+        SMTP_FROM="noreply@example.com",
     )
     async with get_db() as db:
         await _seed_token(db, token_id="t1", user_id="u1", email="bad@example.com", left_days=2)
         await _seed_token(db, token_id="t2", user_id="u2", email="ok@example.com", left_days=2.5)
-        with patch("app.services.email.settings", smtp_settings), \
-             patch("app.services.email.smtplib.SMTP", return_value=fake_smtp):
+        with (
+            patch("app.services.email.settings", smtp_settings),
+            patch("app.services.email.smtplib.SMTP", return_value=fake_smtp),
+        ):
             counts = await send_expiry_reminders(db, now=NOW)
         assert await _notices(db) == [("t2", 3)]
 
     assert counts == _counts(failed=1, sent=1)
     assert [c.args[0]["To"] for c in fake_smtp.send_message.call_args_list] == [
-        "bad@example.com", "ok@example.com",
+        "bad@example.com",
+        "ok@example.com",
     ]
 
 
@@ -418,10 +428,12 @@ async def test_reminder_does_nothing_when_tokens_disabled(sender, reminder_setti
 @pytest.mark.asyncio
 async def test_cleanup_run_sends_due_reminders(sender, capsys):
     async with get_db() as db:
-        await _seed_token(db, left_days=2, now=datetime.now(timezone.utc))
+        await _seed_token(db, left_days=2, now=datetime.now(UTC))
 
-    with patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)), \
-         patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])):
+    with (
+        patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)),
+        patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])),
+    ):
         with pytest.raises(asyncio.CancelledError):
             await cleanup_old_files()
 
@@ -430,9 +442,7 @@ async def test_cleanup_run_sends_due_reminders(sender, capsys):
 
 
 def _cleanup_runs(status: str) -> float:
-    return REGISTRY.get_sample_value(
-        "transcription_cleanup_runs_total", {"status": status}
-    ) or 0.0
+    return REGISTRY.get_sample_value("transcription_cleanup_runs_total", {"status": status}) or 0.0
 
 
 @pytest.mark.asyncio
@@ -442,11 +452,12 @@ async def test_failing_reminder_run_skips_no_cleanup_step(capsys):
     asr_backend = AsyncMock()
     before_success, before_failed = _cleanup_runs("success"), _cleanup_runs("failed")
 
-    with patch("app.main.get_asr_backend", return_value=asr_backend), \
-         patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)), \
-         patch("app.main.send_expiry_reminders",
-               AsyncMock(side_effect=sqlite3.OperationalError("database is locked"))), \
-         patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])):
+    with (
+        patch("app.main.get_asr_backend", return_value=asr_backend),
+        patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)),
+        patch("app.main.send_expiry_reminders", AsyncMock(side_effect=sqlite3.OperationalError("database is locked"))),
+        patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])),
+    ):
         with pytest.raises(asyncio.CancelledError):
             await cleanup_old_files()
 
@@ -463,7 +474,7 @@ async def test_reminders_wait_for_the_asr_remote_deletes(sender):
     """A slow relay must not hold back the remote deletes: those come first."""
     await _insert_file("f-old", "2000-01-01 00:00:00", [("t-old", "completed", "job-old")])
     async with get_db() as db:
-        await _seed_token(db, left_days=2, now=datetime.now(timezone.utc))
+        await _seed_token(db, left_days=2, now=datetime.now(UTC))
     order: list[str] = []
     asr_backend = AsyncMock()
     asr_backend.cleanup.side_effect = lambda job_id: order.append("asr")
@@ -473,10 +484,12 @@ async def test_reminders_wait_for_the_asr_remote_deletes(sender):
         order.append("reminders")
         return await real_reminders(db)
 
-    with patch("app.main.get_asr_backend", return_value=asr_backend), \
-         patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)), \
-         patch("app.main.send_expiry_reminders", reminders), \
-         patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])):
+    with (
+        patch("app.main.get_asr_backend", return_value=asr_backend),
+        patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)),
+        patch("app.main.send_expiry_reminders", reminders),
+        patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])),
+    ):
         with pytest.raises(asyncio.CancelledError):
             await cleanup_old_files()
 
@@ -485,9 +498,12 @@ async def test_reminders_wait_for_the_asr_remote_deletes(sender):
 
 
 def test_build_expiry_message_german_first_with_link():
-    expires = datetime(2027, 1, 15, 10, 30, tzinfo=timezone.utc)
+    expires = datetime(2027, 1, 15, 10, 30, tzinfo=UTC)
     subject, body = build_expiry_message(
-        name="nightly", prefix=PREFIX, expires_at=expires, days=3,
+        name="nightly",
+        prefix=PREFIX,
+        expires_at=expires,
+        days=3,
         app_url="https://app.example.com",
     )
     assert subject.startswith("Ihr API-Token")
@@ -503,7 +519,11 @@ def test_build_expiry_message_german_first_with_link():
     assert '"nightly"' in english
 
     subject, body = build_expiry_message(
-        name="nightly", prefix=PREFIX, expires_at=expires, days=1, app_url="",
+        name="nightly",
+        prefix=PREFIX,
+        expires_at=expires,
+        days=1,
+        app_url="",
     )
     assert "innerhalb eines Tages" in subject and "within a day" in subject
     assert "innerhalb eines Tages" in body and "within a day" in body
@@ -515,17 +535,17 @@ def test_build_expiry_message_german_first_with_link():
         "Erstellen Sie unter Einstellungen → API-Tokens einen neuen Token "
         "und ersetzen Sie den alten in Ihren Skripten.\n\nWenn Sie" in body
     )
-    assert (
-        "Create a new token under Settings → API tokens "
-        "and replace the old one in your scripts.\n\nIf you" in body
-    )
+    assert "Create a new token under Settings → API tokens and replace the old one in your scripts.\n\nIf you" in body
     assert not [line for line in body.splitlines() if line.endswith(":")]
 
 
 def test_build_expiry_message_introduces_the_link_with_a_colon():
     _, body = build_expiry_message(
-        name="nightly", prefix=PREFIX, expires_at=datetime(2027, 1, 15, 10, 30, tzinfo=timezone.utc),
-        days=3, app_url="https://app.example.com",
+        name="nightly",
+        prefix=PREFIX,
+        expires_at=datetime(2027, 1, 15, 10, 30, tzinfo=UTC),
+        days=3,
+        app_url="https://app.example.com",
     )
     assert "in Ihren Skripten:\n\n  https://app.example.com\n\nWenn Sie" in body
     assert "in your scripts:\n\n  https://app.example.com\n\nIf you" in body

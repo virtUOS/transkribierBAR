@@ -1,16 +1,18 @@
 import os
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+
 import anyio
-from fastapi import APIRouter, Depends, UploadFile, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+
 from app.config import settings
-from app.dependencies import get_current_user
-from app.router_helpers import fetch_file_owned_or_404
-from app.models import UserInfo, FileInfo, RenameRequest
 from app.database import get_db
+from app.dependencies import get_current_user
+from app.metrics import errors_total, file_renames_total, file_upload_size_bytes, file_uploads_total, inc, observe
+from app.models import FileInfo, RenameRequest, UserInfo
+from app.router_helpers import fetch_file_owned_or_404
 from app.services.audio import convert_to_mp3, has_video_stream
-from app.metrics import inc, observe, file_uploads_total, file_upload_size_bytes, file_renames_total, errors_total
 
 router = APIRouter()
 
@@ -59,12 +61,12 @@ async def upload_file(
     # Write the MP3 copy the ASR host receives (always a new file, no metadata)
     try:
         mp3_path = await convert_to_mp3(file_path)
-    except Exception:
+    except Exception as e:
         # No DB row exists yet, so nothing else would ever delete the upload
         await anyio.Path(file_path).unlink(missing_ok=True)
         inc(file_uploads_total, ext.lstrip("."), "rejected")
         inc(errors_total, "conversion_failed", "upload")
-        raise HTTPException(status_code=422, detail="Could not read the audio in this file.")
+        raise HTTPException(status_code=422, detail="Could not read the audio in this file.") from e
 
     # Detect video tracks
     if has_video is None:
@@ -76,7 +78,7 @@ async def upload_file(
             has_video = await has_video_stream(file_path)
 
     media_type = ext.lstrip(".")
-    expires_at = (datetime.now(timezone.utc) + timedelta(hours=settings.DEFAULT_EXPIRY_HOURS)).strftime("%Y-%m-%d %H:%M:%S")
+    expires_at = (datetime.now(UTC) + timedelta(hours=settings.DEFAULT_EXPIRY_HOURS)).strftime("%Y-%m-%d %H:%M:%S")
 
     async with get_db() as db:
         # Ensure user exists
@@ -85,7 +87,9 @@ async def upload_file(
             (user.id, user.email),
         )
         await db.execute(
-            "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, expires_at, has_video) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            """INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size,
+                                  expires_at, has_video)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (file_id, user.id, file.filename, file_path, mp3_path, media_type, file_size, expires_at, int(has_video)),
         )
         await db.commit()
@@ -114,7 +118,17 @@ async def get_media(
     if not await anyio.Path(file_path).exists():
         raise HTTPException(status_code=404, detail="File not found on disk")
 
-    media_types = {"mp3": "audio/mpeg", "wav": "audio/wav", "mp4": "video/mp4", "webm": "video/webm", "m4a": "audio/mp4", "mov": "video/quicktime", "aac": "audio/aac", "opus": "audio/ogg", "ogg": "audio/ogg"}
+    media_types = {
+        "mp3": "audio/mpeg",
+        "wav": "audio/wav",
+        "mp4": "video/mp4",
+        "webm": "video/webm",
+        "m4a": "audio/mp4",
+        "mov": "video/quicktime",
+        "aac": "audio/aac",
+        "opus": "audio/ogg",
+        "ogg": "audio/ogg",
+    }
     return FileResponse(file_path, media_type=media_types.get(row["media_type"], "application/octet-stream"))
 
 

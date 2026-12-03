@@ -3,6 +3,9 @@
 Refinement stores the ranges that failed and later retries exactly those, so
 the ranges and the chunks actually sent have to come from one function.
 """
+
+import itertools
+
 from app.services.llm.prompt import chunk_ranges, chunk_utterances_for_refinement
 
 
@@ -26,7 +29,7 @@ def test_ranges_are_contiguous_and_cover_everything():
     ranges = chunk_ranges(850)
     assert ranges[0][0] == 0
     assert ranges[-1][1] == 850
-    for (_, prev_end), (next_start, _) in zip(ranges, ranges[1:]):
+    for (_, prev_end), (next_start, _) in itertools.pairwise(ranges):
         assert prev_end == next_start
 
 

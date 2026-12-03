@@ -1,7 +1,7 @@
 import hashlib
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from aiosqlite import Connection
 
@@ -19,7 +19,7 @@ class DuplicateTokenNameError(Exception):
 
 
 def _now_str() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _hash_token(raw: str) -> str:
@@ -40,15 +40,14 @@ async def create_token(
     Raises DuplicateTokenNameError if an active token with this name already exists.
     """
     # Capture current time once for all queries and the INSERT
-    now_dt = datetime.now(timezone.utc)
+    now_dt = datetime.now(UTC)
     now = now_dt.strftime("%Y-%m-%d %H:%M:%S")
-    expires_at = (now_dt + timedelta(days=expires_in_days)).strftime(
-        "%Y-%m-%d %H:%M:%S"
-    )
+    expires_at = (now_dt + timedelta(days=expires_in_days)).strftime("%Y-%m-%d %H:%M:%S")
 
     # Check per-user cap (count truly active tokens: non-revoked and non-expired)
     cursor = await db.execute(
-        "SELECT COUNT(*) FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)",
+        """SELECT COUNT(*) FROM api_tokens
+           WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)""",
         (user_id, now),
     )
     row = await cursor.fetchone()
@@ -60,14 +59,13 @@ async def create_token(
 
     # Check for duplicate name among active (non-revoked, non-expired) tokens
     cursor = await db.execute(
-        "SELECT id FROM api_tokens WHERE user_id = ? AND name = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)",
+        """SELECT id FROM api_tokens
+           WHERE user_id = ? AND name = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)""",
         (user_id, name, now),
     )
     row = await cursor.fetchone()
     if row is not None:
-        raise DuplicateTokenNameError(
-            f"An active token named '{name}' already exists for this user"
-        )
+        raise DuplicateTokenNameError(f"An active token named '{name}' already exists for this user")
 
     # Generate token
     raw_token = "tw_" + secrets.token_urlsafe(32)
@@ -106,7 +104,7 @@ async def list_tokens(db: Connection, *, user_id: str) -> list[dict]:
         (user_id,),
     )
     rows = await cursor.fetchall()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return [
         {
             "id": row["id"],
@@ -142,9 +140,7 @@ async def revoke_token(db: Connection, *, user_id: str, token_id: str) -> bool:
     return cursor.rowcount > 0
 
 
-async def resolve_token(
-    db: Connection, *, raw_token: str
-) -> tuple[UserInfo, str] | None:
+async def resolve_token(db: Connection, *, raw_token: str) -> tuple[UserInfo, str] | None:
     """Resolve a raw token string to a (UserInfo, token_id) tuple.
 
     Returns None if the token is invalid, expired, revoked, or unknown.
@@ -193,7 +189,7 @@ async def cleanup_stale_tokens(db: Connection) -> int:
 
     Returns the number of tokens deleted.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     revoked_cutoff = (now - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
     expired_cutoff = (now - timedelta(days=90)).strftime("%Y-%m-%d %H:%M:%S")
 

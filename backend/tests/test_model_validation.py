@@ -1,8 +1,10 @@
 """The API only accepts transcription models the instance offers."""
+
+from unittest.mock import AsyncMock, patch
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch
 
 from app.config import settings
 from app.database import get_db
@@ -22,9 +24,11 @@ def mock_asr():
     mock.submit.return_value = "asr-job-1"
     mock.get_status.return_value = TranscriptionStatus(id="asr-job-1", status="completed")
     mock.get_result.return_value = TranscriptionResult(
-        id="asr-job-1", status="completed",
+        id="asr-job-1",
+        status="completed",
         utterances=[Utterance(start=0, end=1000, text="Hello", speaker=None)],
-        text="Hello", language="en",
+        text="Hello",
+        language="en",
     )
     return mock
 
@@ -82,7 +86,8 @@ async def test_preset_with_unknown_model_is_rejected(instance_models, preset_use
         assert created.status_code == 201
         bad_create = await client.post("/api/presets/transcription", json={"name": "bad", "model": "nope"})
         bad_update = await client.put(
-            f"/api/presets/transcription/{created.json()['id']}", json={"name": "ok", "model": "nope"},
+            f"/api/presets/transcription/{created.json()['id']}",
+            json={"name": "ok", "model": "nope"},
         )
     assert bad_create.status_code == 422
     assert "nope" in bad_create.json()["detail"]
@@ -99,9 +104,14 @@ async def test_preset_without_model_uses_the_instance_default(instance_models, p
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("bounds", [
-    {"min_speakers": -1}, {"max_speakers": -2}, {"min_speakers": 3, "max_speakers": 2},
-])
+@pytest.mark.parametrize(
+    "bounds",
+    [
+        {"min_speakers": -1},
+        {"max_speakers": -2},
+        {"min_speakers": 3, "max_speakers": 2},
+    ],
+)
 async def test_invalid_speaker_bounds_are_rejected(instance_models, mock_asr, bounds):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         resp = await _transcribe(client, mock_asr, model="tiny", **bounds)
@@ -123,7 +133,10 @@ async def test_auto_detect_is_stored_as_no_language(instance_models, mock_asr, f
         resp = await _transcribe(client, mock_asr, **fields)
     assert resp.status_code == 200
     async with get_db() as db:
-        row = await (await db.execute(
-            "SELECT language FROM transcriptions WHERE id = ?", (resp.json()["id"],),
-        )).fetchone()
+        row = await (
+            await db.execute(
+                "SELECT language FROM transcriptions WHERE id = ?",
+                (resp.json()["id"],),
+            )
+        ).fetchone()
     assert row["language"] is None

@@ -6,8 +6,9 @@ polled forever.
 """
 
 import asyncio
-import pytest
 from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 from app.config import settings
 from app.models import TranscriptionStatus
@@ -35,6 +36,7 @@ def test_no_backend_acquires_the_semaphore_itself():
     acquiring it again deadlocks once more jobs than permits are in flight.
     """
     import inspect
+
     from app.services.asr import murmurai, whisperx
 
     for module in (whisperx, murmurai):
@@ -56,9 +58,7 @@ async def test_nested_acquire_would_deadlock():
 
     # 7 jobs (the incident load) each needing 2 of 3 permits cannot all proceed.
     with pytest.raises(asyncio.TimeoutError):
-        await asyncio.wait_for(
-            asyncio.gather(*(nested_job() for _ in range(7))), timeout=1
-        )
+        await asyncio.wait_for(asyncio.gather(*(nested_job() for _ in range(7))), timeout=1)
 
 
 def test_semaphore_size_matches_config():
@@ -118,9 +118,7 @@ async def test_poll_loop_times_out_on_stuck_job(monkeypatch, fake_clock):
     monkeypatch.setattr(settings, "ASR_JOB_TIMEOUT_FACTOR", 10)
 
     backend = MagicMock()
-    backend.get_status = AsyncMock(
-        return_value=TranscriptionStatus(id="stuck-job-1", status="processing")
-    )
+    backend.get_status = AsyncMock(return_value=TranscriptionStatus(id="stuck-job-1", status="processing"))
 
     with pytest.raises(TimeoutError, match="stuck in 'processing'"):
         await _poll_until_done(backend, "stuck-job-1", audio_duration=None)
@@ -153,9 +151,7 @@ async def test_poll_loop_raises_on_backend_failure(monkeypatch, fake_clock):
     monkeypatch.setattr(settings, "ASR_JOB_TIMEOUT_MIN", 300)
 
     backend = MagicMock()
-    backend.get_status = AsyncMock(
-        return_value=TranscriptionStatus(id="job-3", status="failed", error="GPU OOM")
-    )
+    backend.get_status = AsyncMock(return_value=TranscriptionStatus(id="job-3", status="failed", error="GPU OOM"))
 
     with pytest.raises(RuntimeError, match="GPU OOM"):
         await _poll_until_done(backend, "job-3", audio_duration=None)

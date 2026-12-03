@@ -1,4 +1,5 @@
 """Support assistant: streams an LLM answer grounded in the user manual."""
+
 import json
 import logging
 import time
@@ -36,9 +37,7 @@ async def _require_available() -> None:
 
 async def _browser_user(request: Request) -> UserInfo:
     if api_token_from_header(request.headers.get("Authorization", "")) is not None:
-        raise HTTPException(
-            status_code=403, detail="API tokens can't be used for the assistant."
-        )
+        raise HTTPException(status_code=403, detail="API tokens can't be used for the assistant.")
     return await get_current_user(request)
 
 
@@ -84,9 +83,7 @@ def _event(payload: dict, name: str | None = None) -> str:
     return (f"event: {name}\n" if name else "") + f"data: {data}\n\n"
 
 
-async def _event_stream(
-    user_id: str, provider: LLMProvider, messages: list[dict]
-) -> AsyncIterator[str]:
+async def _event_stream(user_id: str, provider: LLMProvider, messages: list[dict]) -> AsyncIterator[str]:
     result = "ok"
     try:
         try:

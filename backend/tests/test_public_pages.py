@@ -25,13 +25,18 @@ GUIDE = """<!doctype html><html lang="{lang}"><body>
 <ul><li>intro</li>
 <!--tw-feature:llm--><li>llm toc</li><!--/tw-feature:llm-->
 </ul>
-<!--tw-feature:contact--><p>Mail <a href="mailto:__TW_SETTING_contact_email__">__TW_SETTING_contact_email__</a>.</p><!--/tw-feature:contact-->
+<!--tw-feature:contact-->
+<p>Mail <a href="mailto:__TW_SETTING_contact_email__">__TW_SETTING_contact_email__</a>.</p>
+<!--/tw-feature:contact-->
 <p>keep __TW_SETTING_retention_days__ days, v__TW_SETTING_app_version__</p>
 <!--tw-feature:llm--><section>llm section</section><!--/tw-feature:llm-->
 <!--tw-feature:privacy--><a href="/handbuch/datenschutz/">privacy</a><!--/tw-feature:privacy-->
 </body></html>"""
 
-SHELL = '<html lang="{lang}"><body>\n__TW_NOTICE_FALLBACK__\n<article class="notice" lang="__TW_NOTICE_LANG__">__TW_PRIVACY_NOTICE__</article></body></html>'
+SHELL = (
+    '<html lang="{lang}"><body>\n__TW_NOTICE_FALLBACK__\n'
+    '<article class="notice" lang="__TW_NOTICE_LANG__">__TW_PRIVACY_NOTICE__</article></body></html>'
+)
 
 
 @pytest.fixture
@@ -260,6 +265,7 @@ async def test_config_has_privacy_notice(monkeypatch):
 
 # --- routing against a real static directory (SPA catch-all + /handbuch/static mount) ---
 
+
 @pytest.fixture
 def real_static_app(tmp_path, monkeypatch):
     import importlib
@@ -311,9 +317,18 @@ async def raw_get(asgi_app, path: str, headers_out: dict | None = None):
             chunks.append(msg.get("body", b""))
 
     scope = {
-        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
-        "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"",
-        "root_path": "", "headers": [(b"host", b"test")], "client": ("t", 1), "server": ("t", 80),
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [(b"host", b"test")],
+        "client": ("t", 1),
+        "server": ("t", 80),
     }
     await asgi_app(scope, receive, send)
     return sent["status"], b"".join(chunks).decode("utf-8", "replace")

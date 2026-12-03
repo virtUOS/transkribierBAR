@@ -1,4 +1,5 @@
 """Transcriptions a restart interrupted are failed, and their remote transcripts deleted."""
+
 import asyncio
 import threading
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -73,7 +74,9 @@ async def test_interrupted_llm_markers_cleared():
             "INSERT INTO transcriptions (id, status, refined_utterances_json, translated_utterances_json, "
             "translation_language) VALUES ('t-done', 'completed', '[1]', '[2]', 'de')"
         )
-        await db.execute("INSERT INTO analyses (id, transcription_id, analysis_json) VALUES ('a-running', 't-done', NULL)")
+        await db.execute(
+            "INSERT INTO analyses (id, transcription_id, analysis_json) VALUES ('a-running', 't-done', NULL)"
+        )
         await db.execute("INSERT INTO analyses (id, transcription_id, analysis_json) VALUES ('a-done', 't-done', '{}')")
         await db.commit()
 
@@ -120,7 +123,8 @@ def test_startup_does_not_wait_for_remote_cleanup(tmp_path, monkeypatch):
         await init_db(settings.db_path)
         async with get_db() as db:
             await db.execute(
-                "INSERT INTO transcriptions (id, status, refined_utterances_json) VALUES ('t-refining', 'completed', '')"
+                "INSERT INTO transcriptions (id, status, refined_utterances_json) "
+                "VALUES ('t-refining', 'completed', '')"
             )
             await db.commit()
 
@@ -130,8 +134,10 @@ def test_startup_does_not_wait_for_remote_cleanup(tmp_path, monkeypatch):
             return (await cursor.fetchone())["r"]
 
     asyncio.run(seed())
-    with patch("app.main.fail_interrupted_transcriptions", AsyncMock(return_value=["job-1"])), \
-         patch("app.main.get_asr_backend", return_value=backend):
+    with (
+        patch("app.main.fail_interrupted_transcriptions", AsyncMock(return_value=["job-1"])),
+        patch("app.main.get_asr_backend", return_value=backend),
+    ):
         try:
             with TestClient(app) as client:
                 assert client.get("/api/health").status_code == 200

@@ -4,27 +4,54 @@ import os
 import re
 import time
 from contextlib import asynccontextmanager, suppress
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
-
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+
 from app.config import settings
-from app.database import init_db, get_db
-from app.routers import config_router, upload, transcription, refinement, analysis, translation, presets, tokens, invitations as invitations_router, assistant as assistant_router, public_pages
-from app.public_pages import load_privacy_notices
+from app.database import get_db, init_db
 from app.log_redaction import install_token_redaction
-from app.metrics import inc, gauge_set, cleanup_runs_total, cleanup_items_deleted_total, storage_bytes, api_tokens_active, invitations_expired_total, init_label_series, users_total, users_with_transcriptions, users_new
+from app.metrics import (
+    api_tokens_active,
+    cleanup_items_deleted_total,
+    cleanup_runs_total,
+    gauge_set,
+    inc,
+    init_label_series,
+    invitations_expired_total,
+    storage_bytes,
+    users_new,
+    users_total,
+    users_with_transcriptions,
+)
+from app.public_pages import load_privacy_notices
+from app.routers import (
+    analysis,
+    config_router,
+    presets,
+    public_pages,
+    refinement,
+    tokens,
+    transcription,
+    translation,
+    upload,
+)
+from app.routers import (
+    assistant as assistant_router,
+)
+from app.routers import (
+    invitations as invitations_router,
+)
 from app.services import support_assistant
+from app.services.api_tokens import cleanup_stale_tokens, count_active_tokens
 from app.services.asr import get_asr_backend
 from app.services.audio import has_video_stream
-from app.services.api_tokens import cleanup_stale_tokens, count_active_tokens
 from app.services.token_expiry import send_expiry_reminders
-
 
 install_token_redaction()
 
@@ -62,9 +89,7 @@ async def refresh_user_gauges(db) -> None:
     total = (await cursor.fetchone())[0]
     gauge_set(users_total, total)
 
-    cursor = await db.execute(
-        "SELECT COUNT(DISTINCT user_id) FROM transcriptions WHERE user_id IS NOT NULL"
-    )
+    cursor = await db.execute("SELECT COUNT(DISTINCT user_id) FROM transcriptions WHERE user_id IS NOT NULL")
     with_t = (await cursor.fetchone())[0]
     gauge_set(users_with_transcriptions, with_t)
 
@@ -86,8 +111,7 @@ async def fail_interrupted_transcriptions() -> list[str]:
     """
     async with get_db() as db:
         cursor = await db.execute(
-            "SELECT asr_job_id FROM transcriptions "
-            "WHERE status IN ('pending', 'processing') AND asr_job_id IS NOT NULL"
+            "SELECT asr_job_id FROM transcriptions WHERE status IN ('pending', 'processing') AND asr_job_id IS NOT NULL"
         )
         job_ids = [row["asr_job_id"] for row in await cursor.fetchall()]
         await db.execute(
@@ -108,9 +132,7 @@ async def clear_interrupted_llm_steps() -> None:
     by the restart and would otherwise make every later attempt 429.
     """
     async with get_db() as db:
-        await db.execute(
-            "UPDATE transcriptions SET refined_utterances_json = NULL WHERE refined_utterances_json = ''"
-        )
+        await db.execute("UPDATE transcriptions SET refined_utterances_json = NULL WHERE refined_utterances_json = ''")
         await db.execute(
             "UPDATE transcriptions SET translated_utterances_json = NULL, translation_language = NULL, "
             "translation_source = NULL, translation_source_hash = NULL WHERE translated_utterances_json = ''"
@@ -161,7 +183,7 @@ async def cleanup_old_files():
     while True:
         await asyncio.sleep(3600)  # Check every hour
         try:
-            now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
             async with get_db() as db:
                 # Subquery for expired file IDs, skipping files with in-flight transcriptions
                 expired_files_q = """
@@ -220,8 +242,10 @@ async def cleanup_old_files():
                 tokens_deleted = await cleanup_stale_tokens(db)
                 active_tokens = await count_active_tokens(db)
                 from app.services.invitations import (
-                    expire_pending_invitations, cleanup_old_invitations,
+                    cleanup_old_invitations,
+                    expire_pending_invitations,
                 )
+
                 invitations_expired = await expire_pending_invitations(db)
                 invitations_deleted = await cleanup_old_invitations(db)
                 gauge_set(api_tokens_active, active_tokens)
@@ -267,17 +291,13 @@ async def lifespan(app: FastAPI):
     os.makedirs(settings.TEMP_PATH, exist_ok=True)
     public_pages.NOTICES = load_privacy_notices()
     if settings.ENABLE_SUPPORT_ASSISTANT:
-        support_assistant.CORPORA = support_assistant.load_corpora(
-            settings.STATIC_DIR, bool(public_pages.NOTICES)
-        )
+        support_assistant.CORPORA = support_assistant.load_corpora(settings.STATIC_DIR, bool(public_pages.NOTICES))
     await init_db(settings.db_path)
     interrupted_job_ids = await fail_interrupted_transcriptions()
     await clear_interrupted_llm_steps()
     # Backfill has_video for existing files
     async with get_db() as db:
-        cursor = await db.execute(
-            "SELECT id, file_path FROM files WHERE has_video IS NULL"
-        )
+        cursor = await db.execute("SELECT id, file_path FROM files WHERE has_video IS NULL")
         rows = await cursor.fetchall()
         for row in rows:
             if row["file_path"] and await anyio.Path(row["file_path"]).exists():

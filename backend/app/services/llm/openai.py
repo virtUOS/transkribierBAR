@@ -8,7 +8,6 @@ from app.metrics import track_llm_tokens
 from app.services.llm.base import LLMProvider, OutputLimitExceeded, reject_schema_echo
 from app.services.llm.prompt import REFINEMENT_CONSOLIDATION_PROMPT
 
-
 # Pattern bounds for vLLM's repetition detector. The whitespace loop repeats a
 # 1-3 token pattern; legitimate JSON never repeats any pattern of up to eight
 # tokens thirty times in a row, so this trips only on a runaway, and does so
@@ -53,9 +52,7 @@ class OpenAIProvider(LLMProvider):
             body["repetition_detection"] = REPETITION_DETECTION
         return body
 
-    async def _json_chat(
-        self, system: str, user: str, operation: str, max_tokens: int | None = None
-    ) -> dict:
+    async def _json_chat(self, system: str, user: str, operation: str, max_tokens: int | None = None) -> dict:
         response = await self._client.chat.completions.create(
             model=self._model,
             messages=[
@@ -72,14 +69,10 @@ class OpenAIProvider(LLMProvider):
         if getattr(choice, "finish_reason", None) == "length":
             # The output cap cut the reply. The JSON is incomplete even when it
             # happens to parse, so refuse it here rather than in a parser.
-            raise OutputLimitExceeded(
-                f"The language model's {operation} reply was truncated at the output limit."
-            )
+            raise OutputLimitExceeded(f"The language model's {operation} reply was truncated at the output limit.")
         return reject_schema_echo(json.loads(choice.message.content or "{}"))
 
-    async def stream_chat(
-        self, messages: list[dict], operation: str, max_tokens: int
-    ) -> AsyncIterator[str]:
+    async def stream_chat(self, messages: list[dict], operation: str, max_tokens: int) -> AsyncIterator[str]:
         # Reasoning arrives in delta.reasoning_content and is never yielded.
         client = self._client.with_options(timeout=90)
         stream = await client.chat.completions.create(
@@ -108,19 +101,19 @@ class OpenAIProvider(LLMProvider):
             await stream.close()
         track_llm_tokens(settings.LLM_PROVIDER, self._model, operation, usage)
         if finish_reason == "length":
-            raise OutputLimitExceeded(
-                f"The language model's {operation} reply was truncated at the output limit."
-            )
+            raise OutputLimitExceeded(f"The language model's {operation} reply was truncated at the output limit.")
 
     async def _consolidate_refinement_summaries(self, summaries: list[str]) -> str:
         response = await self._client.chat.completions.create(
             model=self._model,
-            messages=[{
-                "role": "user",
-                "content": REFINEMENT_CONSOLIDATION_PROMPT.format(
-                    summaries="\n".join(f"- {s}" for s in summaries),
-                ),
-            }],
+            messages=[
+                {
+                    "role": "user",
+                    "content": REFINEMENT_CONSOLIDATION_PROMPT.format(
+                        summaries="\n".join(f"- {s}" for s in summaries),
+                    ),
+                }
+            ],
             temperature=0.3,
         )
         track_llm_tokens(settings.LLM_PROVIDER, self._model, "refinement", getattr(response, "usage", None))
@@ -130,10 +123,16 @@ class OpenAIProvider(LLMProvider):
         response = await self._client.chat.completions.create(
             model=self._model,
             messages=[
-                {"role": "system", "content": "Generate a short descriptive title (max 8 words) for the following transcript. Return ONLY the title text, nothing else. No quotes, no punctuation at the end."},
+                {
+                    "role": "system",
+                    "content": (
+                        "Generate a short descriptive title (max 8 words) for the following transcript. "
+                        "Return ONLY the title text, nothing else. No quotes, no punctuation at the end."
+                    ),
+                },
                 {"role": "user", "content": transcript[:2000]},
             ],
             temperature=0.3,
         )
         track_llm_tokens(settings.LLM_PROVIDER, self._model, "title", getattr(response, "usage", None))
-        return (response.choices[0].message.content or "").strip().strip('"\'')
+        return (response.choices[0].message.content or "").strip().strip("\"'")

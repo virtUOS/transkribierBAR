@@ -1,10 +1,12 @@
 import asyncio
 import logging
+
 import httpx
+
 from app.config import settings
-from app.metrics import inc, errors_total
+from app.metrics import errors_total, inc
+from app.models import TranscriptionResult, TranscriptionStatus, Utterance
 from app.services.asr.base import ASRBackend, TranscriptionSettings
-from app.models import TranscriptionStatus, TranscriptionResult, Utterance
 
 STATUS_MAP = {
     "queued": "pending",
@@ -16,6 +18,7 @@ STATUS_MAP = {
 
 # Seconds to wait before each retry of a remote delete (3 attempts in all).
 CLEANUP_RETRY_DELAYS = (1, 2)
+
 
 class MurmurAIBackend(ASRBackend):
     def __init__(self):
@@ -76,13 +79,15 @@ class MurmurAIBackend(ASRBackend):
             result = response.json()
 
         utterances = [
-            Utterance(start=utt.get("start", 0), end=utt.get("end", 0),
-                      text=utt.get("text", ""), speaker=utt.get("speaker"))
+            Utterance(
+                start=utt.get("start", 0), end=utt.get("end", 0), text=utt.get("text", ""), speaker=utt.get("speaker")
+            )
             for utt in result.get("utterances", [])
         ]
         full_text = result.get("text", " ".join(u.text for u in utterances))
-        return TranscriptionResult(id=job_id, status="completed", utterances=utterances,
-                                   text=full_text, language=result.get("language"))
+        return TranscriptionResult(
+            id=job_id, status="completed", utterances=utterances, text=full_text, language=result.get("language")
+        )
 
     async def cleanup(self, job_id: str) -> None:
         """Delete the transcript from the MurmurAI server.

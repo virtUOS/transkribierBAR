@@ -4,11 +4,12 @@ MurmurAI keeps every transcript it produces until a client deletes it, while the
 app expires its copy after DEFAULT_EXPIRY_HOURS. Without the cleanup call the
 remote copy outlives the user's, indefinitely.
 """
+
 import asyncio
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch
 
 from app.database import get_db
 from app.main import app, cleanup_old_files
@@ -22,17 +23,21 @@ def _backend():
     backend.submit.return_value = "asr-job-123"
     backend.get_status.return_value = TranscriptionStatus(id="asr-job-123", status="completed")
     backend.get_result.return_value = TranscriptionResult(
-        id="asr-job-123", status="completed",
+        id="asr-job-123",
+        status="completed",
         utterances=[Utterance(start=0, end=1000, text="Hello", speaker=None)],
-        text="Hello", language="en",
+        text="Hello",
+        language="en",
     )
     return backend
 
 
 async def _run(backend):
     req = TranscriptionSettingsModel(file_id="file-1", language="en", model="base")
-    with patch("app.routers.transcription.get_asr_backend", return_value=backend), \
-         patch("app.services.llm.get_llm_provider", return_value=None):
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=backend),
+        patch("app.services.llm.get_llm_provider", return_value=None),
+    ):
         await _run_transcription("txn-1", "/nonexistent/audio.mp3", req, submitted_at=0.0)
 
 
@@ -85,9 +90,11 @@ async def test_expiry_deletes_remote_transcripts_of_expired_rows():
     await _insert("f-new", "2999-01-01 00:00:00", [("t-new", "completed", "job-new")])
     backend = AsyncMock()
 
-    with patch("app.main.get_asr_backend", return_value=backend), \
-         patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)), \
-         patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])):
+    with (
+        patch("app.main.get_asr_backend", return_value=backend),
+        patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)),
+        patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])),
+    ):
         with pytest.raises(asyncio.CancelledError):
             await cleanup_old_files()
 
@@ -95,6 +102,7 @@ async def test_expiry_deletes_remote_transcripts_of_expired_rows():
     async with get_db() as db:
         cursor = await db.execute("SELECT id FROM transcriptions")
         assert [row["id"] for row in await cursor.fetchall()] == ["t-new"]
+
 
 @pytest.mark.asyncio
 async def test_expiry_deletes_local_rows_before_contacting_the_asr_host():
@@ -115,9 +123,11 @@ async def test_expiry_deletes_local_rows_before_contacting_the_asr_host():
     backend.cleanup.side_effect = blocked_cleanup
     real_sleep = asyncio.sleep  # asyncio.sleep is patched below, for the loop's pause
 
-    with patch("app.main.get_asr_backend", return_value=backend), \
-         patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)), \
-         patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])):
+    with (
+        patch("app.main.get_asr_backend", return_value=backend),
+        patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)),
+        patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])),
+    ):
         task = asyncio.create_task(cleanup_old_files())
         try:
             for _ in range(200):
@@ -218,6 +228,7 @@ async def test_run_failure_of_a_live_row_still_counts_and_logs(caplog):
 @pytest.mark.asyncio
 async def test_expiry_deletes_the_files_of_expired_rows_from_disk(tmp_path):
     """The upload and its ASR copy go with an expired row; a file already gone is skipped."""
+
     def media(name):
         path = tmp_path / name
         path.write_bytes(b"x")
@@ -233,15 +244,18 @@ async def test_expiry_deletes_the_files_of_expired_rows_from_disk(tmp_path):
             ("f-new", new_upload, new_copy, "2999-01-01 00:00:00"),
         ]:
             await db.execute(
-                "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, expires_at) "
+                "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, "
+                "expires_at) "
                 "VALUES (?, 'dev-user', 'a.wav', ?, ?, 'wav', 1, ?)",
                 (file_id, upload, copy, expires_at),
             )
         await db.commit()
 
-    with patch("app.main.get_asr_backend", return_value=AsyncMock()), \
-         patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)), \
-         patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])):
+    with (
+        patch("app.main.get_asr_backend", return_value=AsyncMock()),
+        patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)),
+        patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])),
+    ):
         with pytest.raises(asyncio.CancelledError):
             await cleanup_old_files()
 

@@ -3,6 +3,7 @@ import logging
 
 import aiosqlite
 import pytest
+
 from app.database import get_db, init_db
 from app.services.source_tracking import hash_utterance_texts
 from app.services.speaker_labels import (
@@ -15,9 +16,11 @@ from app.services.speaker_labels import (
 
 def test_with_speakers_from_copies_speakers_by_position():
     source = [{"speaker": "SPEAKER_00"}, {"speaker": None}, {"text": "no speaker key"}]
-    target = [{"start": 0, "end": 1, "text": "a", "speaker": "Alice"},
-              {"start": 1, "end": 2, "text": "b", "speaker": "SPEAKER_00"},
-              {"start": 2, "end": 3, "text": "c"}]
+    target = [
+        {"start": 0, "end": 1, "text": "a", "speaker": "Alice"},
+        {"start": 1, "end": 2, "text": "b", "speaker": "SPEAKER_00"},
+        {"start": 2, "end": 3, "text": "c"},
+    ]
     before = [dict(t) for t in target]
     out = with_speakers_from(source, target)
     assert [u["speaker"] for u in out] == ["SPEAKER_00", None, None]
@@ -104,13 +107,18 @@ def test_utterances_aligned():
 
 @pytest.mark.asyncio
 async def test_relabel_rewrites_named_refinement_and_translation(tmp_path):
-    path = await _relabel_legacy(tmp_path, [
-        _transcription(
-            "t1", result_json=_dumps(ORIG),
-            refined_utterances_json=_dumps(REFINED_NAMED),
-            translated_utterances_json=_dumps(TRANSLATED_NAMED), translation_language="en",
-        ),
-    ])
+    path = await _relabel_legacy(
+        tmp_path,
+        [
+            _transcription(
+                "t1",
+                result_json=_dumps(ORIG),
+                refined_utterances_json=_dumps(REFINED_NAMED),
+                translated_utterances_json=_dumps(TRANSLATED_NAMED),
+                translation_language="en",
+            ),
+        ],
+    )
     row = await _row(path, "t1")
     assert _speakers(row["refined_utterances_json"]) == ["SPEAKER_00", "SPEAKER_01"]
     assert _speakers(row["translated_utterances_json"]) == ["SPEAKER_00", "SPEAKER_01"]
@@ -122,15 +130,19 @@ async def test_relabel_rewrites_named_refinement_and_translation(tmp_path):
 async def test_relabel_uses_source_hash_when_times_were_edited(tmp_path):
     edited = [{**ORIG[0], "end": 900}, ORIG[1]]
     translated = _dumps(TRANSLATED_NAMED)
-    path = await _relabel_legacy(tmp_path, [
-        _transcription(
-            "t1", result_json=_dumps(edited),
-            refined_utterances_json=_dumps(REFINED_NAMED),
-            refinement_metadata_json=_dumps({"changed_indices": [0, 1],
-                                             "source_hash": hash_utterance_texts(ORIG)}),
-            translated_utterances_json=translated, translation_language="en",
-        ),
-    ])
+    path = await _relabel_legacy(
+        tmp_path,
+        [
+            _transcription(
+                "t1",
+                result_json=_dumps(edited),
+                refined_utterances_json=_dumps(REFINED_NAMED),
+                refinement_metadata_json=_dumps({"changed_indices": [0, 1], "source_hash": hash_utterance_texts(ORIG)}),
+                translated_utterances_json=translated,
+                translation_language="en",
+            ),
+        ],
+    )
     row = await _row(path, "t1")
     assert _speakers(row["refined_utterances_json"]) == ["SPEAKER_00", "SPEAKER_01"]
     assert _texts(row["refined_utterances_json"]) == ["Hallo.", "Welt."]
@@ -141,11 +153,14 @@ async def test_relabel_uses_source_hash_when_times_were_edited(tmp_path):
 @pytest.mark.asyncio
 async def test_relabel_splits_merged_speakers_by_position(tmp_path):
     merged = [{**REFINED_NAMED[0], "speaker": "Alice"}, {**REFINED_NAMED[1], "speaker": "Alice"}]
-    path = await _relabel_legacy(tmp_path, [
-        _transcription("t1", result_json=_dumps(ORIG), refined_utterances_json=_dumps(merged)),
-        ("speaker_mappings", {"transcription_id": "t1", "original_label": "SPEAKER_00", "custom_name": "Alice"}),
-        ("speaker_mappings", {"transcription_id": "t1", "original_label": "SPEAKER_01", "custom_name": "Alice"}),
-    ])
+    path = await _relabel_legacy(
+        tmp_path,
+        [
+            _transcription("t1", result_json=_dumps(ORIG), refined_utterances_json=_dumps(merged)),
+            ("speaker_mappings", {"transcription_id": "t1", "original_label": "SPEAKER_00", "custom_name": "Alice"}),
+            ("speaker_mappings", {"transcription_id": "t1", "original_label": "SPEAKER_01", "custom_name": "Alice"}),
+        ],
+    )
     row = await _row(path, "t1")
     assert _speakers(row["refined_utterances_json"]) == ["SPEAKER_00", "SPEAKER_01"]
 
@@ -157,14 +172,27 @@ async def test_relabel_leaves_unaligned_rows_untouched(tmp_path):
     refined = _dumps(REFINED_NAMED)
     translated = _dumps(TRANSLATED_NAMED)
     metadata = _dumps({"changed_indices": [0, 1], "source_hash": hash_utterance_texts(ORIG)})
-    path = await _relabel_legacy(tmp_path, [
-        _transcription("t-added", result_json=_dumps(added), refined_utterances_json=refined,
-                       refinement_metadata_json=metadata,
-                       translated_utterances_json=translated, translation_language="en"),
-        _transcription("t-edited", result_json=_dumps(edited), refined_utterances_json=refined,
-                       refinement_metadata_json=metadata,
-                       translated_utterances_json=translated, translation_language="en"),
-    ])
+    path = await _relabel_legacy(
+        tmp_path,
+        [
+            _transcription(
+                "t-added",
+                result_json=_dumps(added),
+                refined_utterances_json=refined,
+                refinement_metadata_json=metadata,
+                translated_utterances_json=translated,
+                translation_language="en",
+            ),
+            _transcription(
+                "t-edited",
+                result_json=_dumps(edited),
+                refined_utterances_json=refined,
+                refinement_metadata_json=metadata,
+                translated_utterances_json=translated,
+                translation_language="en",
+            ),
+        ],
+    )
     for tid in ("t-added", "t-edited"):
         row = await _row(path, tid)
         assert row["refined_utterances_json"] == refined
@@ -175,17 +203,29 @@ async def test_relabel_leaves_unaligned_rows_untouched(tmp_path):
 @pytest.mark.asyncio
 async def test_relabel_skips_unreadable_and_in_progress_rows(tmp_path):
     rows = [
-        _transcription("t-refining", result_json=_dumps(ORIG), refined_utterances_json="",
-                       translated_utterances_json=""),
+        _transcription(
+            "t-refining", result_json=_dumps(ORIG), refined_utterances_json="", translated_utterances_json=""
+        ),
         # As test_interrupted_jobs.py stores a finished row: no original, '[1]' and '[2]'.
-        _transcription("t-done", refined_utterances_json="[1]", translated_utterances_json="[2]",
-                       translation_language="de"),
-        _transcription("t-bad", result_json=_dumps(ORIG), refined_utterances_json="not json",
-                       translated_utterances_json="not json either", translation_language="en"),
+        _transcription(
+            "t-done", refined_utterances_json="[1]", translated_utterances_json="[2]", translation_language="de"
+        ),
+        _transcription(
+            "t-bad",
+            result_json=_dumps(ORIG),
+            refined_utterances_json="not json",
+            translated_utterances_json="not json either",
+            translation_language="en",
+        ),
         _transcription("t-no-original", result_json=None, refined_utterances_json=_dumps(REFINED_NAMED)),
         # JSON, but not lists: an empty original would otherwise "line up" with them.
-        _transcription("t-not-lists", result_json="[]", refined_utterances_json="{}",
-                       translated_utterances_json='""', translation_language="en"),
+        _transcription(
+            "t-not-lists",
+            result_json="[]",
+            refined_utterances_json="{}",
+            translated_utterances_json='""',
+            translation_language="en",
+        ),
     ]
     path = await _relabel_legacy(tmp_path, rows)
     for _, values in rows:
@@ -196,19 +236,40 @@ async def test_relabel_skips_unreadable_and_in_progress_rows(tmp_path):
 
 @pytest.mark.asyncio
 async def test_relabel_keeps_source_hashes_valid(tmp_path):
-    metadata = _dumps({"changed_indices": [0, 1], "changes_summary": "Satzzeichen",
-                       "source_hash": hash_utterance_texts(ORIG), "failed_ranges": []})
+    metadata = _dumps(
+        {
+            "changed_indices": [0, 1],
+            "changes_summary": "Satzzeichen",
+            "source_hash": hash_utterance_texts(ORIG),
+            "failed_ranges": [],
+        }
+    )
     refined_hash = hash_utterance_texts(REFINED_NAMED)
-    path = await _relabel_legacy(tmp_path, [
-        _transcription(
-            "t1", result_json=_dumps(ORIG),
-            refined_utterances_json=_dumps(REFINED_NAMED), refinement_metadata_json=metadata,
-            translated_utterances_json=_dumps(TRANSLATED_NAMED), translation_language="en",
-            translation_source="refined", translation_source_hash=refined_hash,
-        ),
-        ("analyses", {"id": "a1", "transcription_id": "t1", "analysis_json": "{}",
-                      "source": "refined", "source_hash": refined_hash}),
-    ])
+    path = await _relabel_legacy(
+        tmp_path,
+        [
+            _transcription(
+                "t1",
+                result_json=_dumps(ORIG),
+                refined_utterances_json=_dumps(REFINED_NAMED),
+                refinement_metadata_json=metadata,
+                translated_utterances_json=_dumps(TRANSLATED_NAMED),
+                translation_language="en",
+                translation_source="refined",
+                translation_source_hash=refined_hash,
+            ),
+            (
+                "analyses",
+                {
+                    "id": "a1",
+                    "transcription_id": "t1",
+                    "analysis_json": "{}",
+                    "source": "refined",
+                    "source_hash": refined_hash,
+                },
+            ),
+        ],
+    )
     row = await _row(path, "t1")
     async with get_db(path) as db:
         cursor = await db.execute("SELECT source_hash FROM analyses WHERE id = 'a1'")
@@ -224,13 +285,18 @@ async def test_relabel_keeps_source_hashes_valid(tmp_path):
 
 @pytest.mark.asyncio
 async def test_relabel_runs_once(tmp_path):
-    path = await _relabel_legacy(tmp_path, [
-        _transcription(
-            "t1", result_json=_dumps(ORIG),
-            refined_utterances_json=_dumps(REFINED_NAMED),
-            translated_utterances_json=_dumps(TRANSLATED_NAMED), translation_language="en",
-        ),
-    ])
+    path = await _relabel_legacy(
+        tmp_path,
+        [
+            _transcription(
+                "t1",
+                result_json=_dumps(ORIG),
+                refined_utterances_json=_dumps(REFINED_NAMED),
+                translated_utterances_json=_dumps(TRANSLATED_NAMED),
+                translation_language="en",
+            ),
+        ],
+    )
     relabelled = [{**ORIG[0], "speaker": "SPEAKER_05"}, {**ORIG[1], "speaker": "SPEAKER_06"}]
     async with get_db(path) as db:
         await db.execute("UPDATE transcriptions SET result_json = ? WHERE id = 't1'", (_dumps(relabelled),))
@@ -247,17 +313,31 @@ async def test_relabel_runs_once(tmp_path):
 async def test_relabel_counts_rows_and_logs_no_content(tmp_path, caplog, capsys):
     path = str(tmp_path / "counts.db")
     await init_db(path)
-    await _insert(path, [
-        _transcription("t-named", result_json=_dumps(ORIG),
-                       refined_utterances_json=_dumps(REFINED_NAMED),
-                       translated_utterances_json=_dumps(TRANSLATED_NAMED), translation_language="en"),
-        # Already labelled: lines up, but nothing to rewrite.
-        _transcription("t-clean", result_json=_dumps(ORIG),
-                       refined_utterances_json=_dumps(with_speakers_from(ORIG, REFINED_NAMED))),
-        _transcription("t-bad", result_json=_dumps(ORIG), refined_utterances_json="not json"),
-        _transcription("t-added", result_json=_dumps(ORIG + ORIG),
-                       translated_utterances_json=_dumps(TRANSLATED_NAMED), translation_language="en"),
-    ])
+    await _insert(
+        path,
+        [
+            _transcription(
+                "t-named",
+                result_json=_dumps(ORIG),
+                refined_utterances_json=_dumps(REFINED_NAMED),
+                translated_utterances_json=_dumps(TRANSLATED_NAMED),
+                translation_language="en",
+            ),
+            # Already labelled: lines up, but nothing to rewrite.
+            _transcription(
+                "t-clean",
+                result_json=_dumps(ORIG),
+                refined_utterances_json=_dumps(with_speakers_from(ORIG, REFINED_NAMED)),
+            ),
+            _transcription("t-bad", result_json=_dumps(ORIG), refined_utterances_json="not json"),
+            _transcription(
+                "t-added",
+                result_json=_dumps(ORIG + ORIG),
+                translated_utterances_json=_dumps(TRANSLATED_NAMED),
+                translation_language="en",
+            ),
+        ],
+    )
     caplog.set_level(logging.INFO, logger="app.services.speaker_labels")
     # Positional rows, as init_db's connection returns them.
     async with aiosqlite.connect(path) as db:

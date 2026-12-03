@@ -16,7 +16,8 @@ MESSAGES = [{"role": "user", "content": "Hi"}]
 def _chunk(content=None, reasoning=None, finish=None):
     delta = SimpleNamespace(content=content, reasoning_content=reasoning)
     return SimpleNamespace(
-        choices=[SimpleNamespace(delta=delta, finish_reason=finish)], usage=None,
+        choices=[SimpleNamespace(delta=delta, finish_reason=finish)],
+        usage=None,
     )
 
 
@@ -52,7 +53,9 @@ async def test_openai_stream_yields_content_and_tracks_usage(monkeypatch):
     monkeypatch.setattr(settings, "LLM_DISABLE_THINKING", True)
     usage = SimpleNamespace(prompt_tokens=10, completion_tokens=2)
     chunks = [
-        _chunk("Hal"), _chunk("lo"), _chunk(None, reasoning="x"),
+        _chunk("Hal"),
+        _chunk("lo"),
+        _chunk(None, reasoning="x"),
         SimpleNamespace(choices=[], usage=usage),
     ]
     provider, create, stream = _openai(chunks)
@@ -111,8 +114,15 @@ def _ndjson(done_reason):
         json.dumps({"message": {"content": "Hal"}, "done": False}),
         "",
         json.dumps({"message": {"content": "lo"}, "done": False}),
-        json.dumps({"message": {"content": ""}, "done": True, "done_reason": done_reason,
-                    "prompt_eval_count": 10, "eval_count": 2}),
+        json.dumps(
+            {
+                "message": {"content": ""},
+                "done": True,
+                "done_reason": done_reason,
+                "prompt_eval_count": 10,
+                "eval_count": 2,
+            }
+        ),
     ]
 
 
@@ -120,8 +130,7 @@ def _ndjson(done_reason):
 async def test_ollama_stream_yields_content_and_tracks_usage():
     fake, seen = _ollama(_ndjson("stop"))
     provider = OllamaProvider()
-    with patch("httpx.AsyncClient.stream", fake), \
-            patch("app.services.llm.ollama.track_llm_tokens") as track:
+    with patch("httpx.AsyncClient.stream", fake), patch("app.services.llm.ollama.track_llm_tokens") as track:
         text = await _collect(provider.stream_chat(MESSAGES, "support", 1500))
     assert text == "Hallo"
     assert seen["json"]["stream"] is True
@@ -137,8 +146,7 @@ async def test_ollama_stream_length_raises():
     fake, _ = _ollama(_ndjson("length"))
     provider = OllamaProvider()
     got = []
-    with patch("httpx.AsyncClient.stream", fake), \
-            patch("app.services.llm.ollama.track_llm_tokens"):
+    with patch("httpx.AsyncClient.stream", fake), patch("app.services.llm.ollama.track_llm_tokens"):
         with pytest.raises(OutputLimitExceeded):
             async for t in provider.stream_chat(MESSAGES, "support", 1500):
                 got.append(t)
@@ -161,8 +169,7 @@ async def test_ollama_stream_early_close_closes_upstream():
     fake, seen = _ollama(_ndjson("stop"))
     provider = OllamaProvider()
     gen = provider.stream_chat(MESSAGES, "support", 1500)
-    with patch("httpx.AsyncClient.stream", fake), \
-            patch("app.services.llm.ollama.track_llm_tokens"):
+    with patch("httpx.AsyncClient.stream", fake), patch("app.services.llm.ollama.track_llm_tokens"):
         assert await gen.__anext__() == "Hal"
         assert seen["exited"] is False
         await gen.aclose()
@@ -175,8 +182,7 @@ async def test_ollama_stream_sends_num_ctx_sized_from_the_prompt(chars, expected
     fake, seen = _ollama(_ndjson("stop"))
     provider = OllamaProvider()
     messages = [{"role": "system", "content": "x" * chars}]
-    with patch("httpx.AsyncClient.stream", fake), \
-            patch("app.services.llm.ollama.track_llm_tokens"):
+    with patch("httpx.AsyncClient.stream", fake), patch("app.services.llm.ollama.track_llm_tokens"):
         await _collect(provider.stream_chat(messages, "support", 1500))
     assert seen["json"]["options"]["num_ctx"] == expected
 
@@ -189,8 +195,7 @@ async def test_ollama_stream_error_line_raises():
     ]
     fake, _ = _ollama(lines)
     provider = OllamaProvider()
-    with patch("httpx.AsyncClient.stream", fake), \
-            patch("app.services.llm.ollama.track_llm_tokens"):
+    with patch("httpx.AsyncClient.stream", fake), patch("app.services.llm.ollama.track_llm_tokens"):
         with pytest.raises(RuntimeError):
             await _collect(provider.stream_chat(MESSAGES, "support", 1500))
 
@@ -200,7 +205,6 @@ async def test_ollama_stream_without_done_raises():
     lines = [json.dumps({"message": {"content": "Hal"}, "done": False})]
     fake, _ = _ollama(lines)
     provider = OllamaProvider()
-    with patch("httpx.AsyncClient.stream", fake), \
-            patch("app.services.llm.ollama.track_llm_tokens"):
+    with patch("httpx.AsyncClient.stream", fake), patch("app.services.llm.ollama.track_llm_tokens"):
         with pytest.raises(RuntimeError):
             await _collect(provider.stream_chat(MESSAGES, "support", 1500))

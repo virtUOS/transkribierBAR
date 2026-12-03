@@ -1,9 +1,10 @@
 import pytest
-from httpx import AsyncClient, ASGITransport
-from app.main import app
-from app.database import get_db
-from app.services.api_tokens import create_token
+from httpx import ASGITransport, AsyncClient
+
 from app import config as config_module
+from app.database import get_db
+from app.main import app
+from app.services.api_tokens import create_token
 
 
 @pytest.mark.asyncio
@@ -12,6 +13,7 @@ async def test_upload_works_with_bearer_token(monkeypatch):
     # captured reference, to survive importlib.reload side-effects from other
     # tests.
     from app import dependencies as dep
+
     monkeypatch.setattr(config_module.settings, "ENABLE_API_TOKENS", True)
     monkeypatch.setattr(dep.settings, "ENABLE_API_TOKENS", True)
     monkeypatch.setattr(config_module.settings, "DEV_MODE", False)  # force token path

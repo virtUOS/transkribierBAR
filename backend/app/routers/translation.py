@@ -1,19 +1,21 @@
 import json
 import logging
 import traceback
+
 from fastapi import APIRouter, Depends, HTTPException
+
+from app.database import get_db
 from app.dependencies import get_current_user
+from app.metrics import deletions_total, inc, measure_llm_operation
+from app.models import TranslationRequest, UserInfo
 from app.router_helpers import (
     ensure_transcription_owned,
     reset_translation_state,
     restore_translation_state,
 )
-from app.models import UserInfo, TranslationRequest
-from app.database import get_db
 from app.services.llm import get_llm_provider
 from app.services.llm.base import chunked_utterance_call
-from app.services.llm.prompt import build_translation_system_prompt, _language_name
-from app.metrics import inc, measure_llm_operation, deletions_total
+from app.services.llm.prompt import _language_name, build_translation_system_prompt
 
 router = APIRouter()
 
@@ -24,7 +26,8 @@ async def _call_llm_translation(provider, utterances: list[dict], target_languag
     # client: that is what applies the schema-echo guard and token tracking, and
     # translation previously had to reimplement both per provider type.
     results = await chunked_utterance_call(
-        provider, utterances,
+        provider,
+        utterances,
         build_system=lambda: build_translation_system_prompt(target_language),
         operation="translation",
         expect_same_count=True,
@@ -79,17 +82,10 @@ async def translate_transcription(
 
         same_language = translation_lang == body.target_language
         same_source_request = body.source is None or body.source == (cached_source or "original")
-        if (
-            not body.force
-            and translated_json and translated_json != ""
-            and same_language and same_source_request
-        ):
+        if not body.force and translated_json and translated_json != "" and same_language and same_source_request:
             current_source_json = refined_json if cached_source == "refined" else result_json
             source_available = bool(current_source_json) and current_source_json != ""
-            current_hash = (
-                hash_utterance_texts(json.loads(current_source_json))
-                if source_available else None
-            )
+            current_hash = hash_utterance_texts(json.loads(current_source_json)) if source_available else None
             hash_stale = bool(cached_hash) and current_hash is not None and current_hash != cached_hash
             stale = hash_stale or not source_available
             return {
@@ -126,16 +122,13 @@ async def translate_transcription(
                 refined_json=refined_json,
             )
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
         source_json = refined_json if chosen_source == "refined" else result_json
         source_utterances = json.loads(source_json or "[]")
         source_hash = hash_utterance_texts(source_utterances)
 
-        previous = (
-            (translated_json, translation_lang, cached_source, cached_hash)
-            if translated_json else None
-        )
+        previous = (translated_json, translation_lang, cached_source, cached_hash) if translated_json else None
 
         await db.execute(
             "UPDATE transcriptions SET translated_utterances_json = '', translation_language = ? "
@@ -152,11 +145,14 @@ async def translate_transcription(
     except Exception as e:
         logging.error(
             "Translation to %s failed for transcription %s: %s: %s",
-            body.target_language, transcription_id, type(e).__name__, e,
+            body.target_language,
+            transcription_id,
+            type(e).__name__,
+            e,
         )
         logging.error("Traceback: %s", traceback.format_exc())
         await _undo_translation_attempt(transcription_id, user.id, previous)
-        raise HTTPException(status_code=500, detail="Translation failed")
+        raise HTTPException(status_code=500, detail="Translation failed") from e
 
     if len(translated) != len(source_utterances):
         await _undo_translation_attempt(transcription_id, user.id, previous)
@@ -175,8 +171,7 @@ async def translate_transcription(
                      translation_source = ?,
                      translation_source_hash = ?
                WHERE id = ? AND user_id = ?""",
-            (translated_json_str, body.target_language, chosen_source, source_hash,
-             transcription_id, user.id),
+            (translated_json_str, body.target_language, chosen_source, source_hash, transcription_id, user.id),
         )
         await db.commit()
 
@@ -218,10 +213,7 @@ async def get_translation(
     cached_hash = row["translation_source_hash"]
     current_source_json = row["refined_utterances_json"] if source == "refined" else row["result_json"]
     source_available = bool(current_source_json) and current_source_json != ""
-    current_hash = (
-        hash_utterance_texts(json.loads(current_source_json))
-        if source_available else None
-    )
+    current_hash = hash_utterance_texts(json.loads(current_source_json)) if source_available else None
     hash_stale = bool(cached_hash) and current_hash is not None and current_hash != cached_hash
     stale = hash_stale or not source_available
 

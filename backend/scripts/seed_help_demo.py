@@ -9,6 +9,7 @@ analysis, a refinement and a translation each, plus one transcription preset,
 one bundle and one API token. The media files are generated sine tones.
 Nothing here contacts an ASR or LLM service.
 """
+
 import argparse
 import asyncio
 import json
@@ -61,24 +62,36 @@ def generate_media(path: str, frequency: int) -> None:
     ffmpeg = shutil.which(os.environ.get("FFMPEG_PATH", "ffmpeg"))
     if ffmpeg is None:
         raise SystemExit(
-            "ffmpeg was not found on PATH (set FFMPEG_PATH to override); "
-            "it is required to generate the demo media."
+            "ffmpeg was not found on PATH (set FFMPEG_PATH to override); it is required to generate the demo media."
         )
     os.makedirs(os.path.dirname(path), exist_ok=True)
     result = subprocess.run(  # noqa: S603  # argument list is fixed; ffmpeg path comes from shutil.which
         [
-            ffmpeg, "-y", "-loglevel", "error",
-            "-f", "lavfi", "-i", f"sine=frequency={frequency}:duration={DURATION_S}",
-            "-codec:a", "libmp3lame", "-b:a", "64k", "-map_metadata", "-1", path,
+            ffmpeg,
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"sine=frequency={frequency}:duration={DURATION_S}",
+            "-codec:a",
+            "libmp3lame",
+            "-b:a",
+            "64k",
+            "-map_metadata",
+            "-1",
+            path,
         ],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     if result.returncode != 0:
         raise SystemExit(f"ffmpeg failed: {result.stderr.strip()[-500:]}")
 
 
 def _with_texts(utterances: list[dict], texts: list[str]) -> list[dict]:
-    return [{**u, "text": t} for u, t in zip(utterances, texts)]
+    return [{**u, "text": t} for u, t in zip(utterances, texts, strict=True)]
 
 
 async def seed(
@@ -134,14 +147,23 @@ async def seed(
                 """INSERT INTO files (id, user_id, original_filename, file_path, mp3_path,
                        media_type, file_size, created_at, expires_at, is_archived, has_video)
                    VALUES (?, ?, ?, ?, ?, 'mp3', ?, ?, ?, ?, 0)""",
-                (file_id, USER_ID, fx["filename"], mp3_path, mp3_path, size,
-                 CREATED[code], EXPIRES[code], ARCHIVED[code]),
+                (
+                    file_id,
+                    USER_ID,
+                    fx["filename"],
+                    mp3_path,
+                    mp3_path,
+                    size,
+                    CREATED[code],
+                    EXPIRES[code],
+                    ARCHIVED[code],
+                ),
             )
 
             original = fx["utterances"]
             refined = _with_texts(original, fx["refined_texts"])
             translated = _with_texts(original, fx["translated_texts"])
-            changed = [i for i, (a, b) in enumerate(zip(original, refined)) if a["text"] != b["text"]]
+            changed = [i for i, (a, b) in enumerate(zip(original, refined, strict=True)) if a["text"] != b["text"]]
             refined_hash = hash_utterance_texts(refined)
             metadata = {
                 "changed_indices": changed,
@@ -162,13 +184,23 @@ async def seed(
                        translation_language, translation_source, translation_source_hash, title)
                    VALUES (?, ?, ?, ?, 'demo', 'completed', ?, 'large-v3-turbo', 2, 2, ?, ?, ?, ?,
                            ?, ?, ?, ?, 'refined', ?, ?)""",
-                (txn_id, USER_ID, file_id, f"demo-{code}", code,
-                 json.dumps(original, ensure_ascii=False),
-                 json.dumps(original, ensure_ascii=False), CREATED[code], COMPLETED[code],
-                 json.dumps(refined, ensure_ascii=False),
-                 json.dumps(metadata, ensure_ascii=False),
-                 json.dumps(translated, ensure_ascii=False),
-                 fx["translation_language"], refined_hash, fx["title"]),
+                (
+                    txn_id,
+                    USER_ID,
+                    file_id,
+                    f"demo-{code}",
+                    code,
+                    json.dumps(original, ensure_ascii=False),
+                    json.dumps(original, ensure_ascii=False),
+                    CREATED[code],
+                    COMPLETED[code],
+                    json.dumps(refined, ensure_ascii=False),
+                    json.dumps(metadata, ensure_ascii=False),
+                    json.dumps(translated, ensure_ascii=False),
+                    fx["translation_language"],
+                    refined_hash,
+                    fx["title"],
+                ),
             )
 
             for label, name in fx["speaker_names"].items():
@@ -188,8 +220,16 @@ async def seed(
                 """INSERT INTO analyses (id, transcription_id, analysis_json, template, custom_prompt,
                        language, llm_provider, llm_model, source, source_hash, created_at)
                    VALUES (?, ?, ?, 'summary', NULL, ?, ?, ?, 'refined', ?, ?)""",
-                (_id(f"analysis_{code}"), txn_id, json.dumps(analysis, ensure_ascii=False), code,
-                 DEMO_LLM["provider"], DEMO_LLM["model"], refined_hash, ANALYSIS_CREATED),
+                (
+                    _id(f"analysis_{code}"),
+                    txn_id,
+                    json.dumps(analysis, ensure_ascii=False),
+                    code,
+                    DEMO_LLM["provider"],
+                    DEMO_LLM["model"],
+                    refined_hash,
+                    ANALYSIS_CREATED,
+                ),
             )
 
         preset_id, bundle_id = _id("transcription_preset"), _id("bundle")
@@ -217,8 +257,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Seed demo data for the help screenshots.")
     parser.add_argument("--db", required=True, help="Path of the new SQLite database")
     parser.add_argument("--media-dir", required=True, help="Directory for generated media")
-    parser.add_argument("--base-date", type=date.fromisoformat, default=None,
-                        help="YYYY-MM-DD the demo content is created on (default 2026-10-01)")
+    parser.add_argument(
+        "--base-date",
+        type=date.fromisoformat,
+        default=None,
+        help="YYYY-MM-DD the demo content is created on (default 2026-10-01)",
+    )
     args = parser.parse_args(argv)
     ids = asyncio.run(seed(args.db, args.media_dir, base_date=args.base_date))
     print(json.dumps(ids, indent=2))

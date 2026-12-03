@@ -24,10 +24,7 @@ def with_speakers_from(source: Sequence[dict], target: Sequence[dict]) -> list[d
 
     Raises ``ValueError`` if the lengths differ. Inputs are never mutated.
     """
-    return [
-        {**t, "speaker": s.get("speaker")}
-        for s, t in zip(source, target, strict=True)
-    ]
+    return [{**t, "speaker": s.get("speaker")} for s, t in zip(source, target, strict=True)]
 
 
 def utterances_aligned(original: Sequence[dict], derived: Sequence[dict]) -> bool:
@@ -37,9 +34,10 @@ def utterances_aligned(original: Sequence[dict], derived: Sequence[dict]) -> boo
     dicts with equal ``start`` and equal ``end``. A missing time is never equal.
     """
     return len(original) == len(derived) and all(
-        isinstance(o, dict) and isinstance(d, dict)
+        isinstance(o, dict)
+        and isinstance(d, dict)
         and all(key in o and key in d and o[key] == d[key] for key in ("start", "end"))
-        for o, d in zip(original, derived)
+        for o, d in zip(original, derived, strict=True)
     )
 
 
@@ -103,7 +101,9 @@ async def relabel_stored_speakers(db: aiosqlite.Connection) -> RelabelCounts:
                 skipped += 1
                 logger.warning(
                     "Speaker relabel skipped %s of transcription %s: %s",
-                    column, tid, type(e).__name__,
+                    column,
+                    tid,
+                    type(e).__name__,
                 )
                 continue
             if new is None:

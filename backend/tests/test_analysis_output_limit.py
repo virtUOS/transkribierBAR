@@ -7,11 +7,12 @@ cap is a property of the request (4 of 4 attempts hit it), so it gets its own
 status the frontend can explain, and the placeholder row is still removed so
 a narrower prompt can be tried straight away.
 """
+
 import json
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch
 
 from app.main import app
 from app.services.llm.base import OutputLimitExceeded
@@ -21,6 +22,7 @@ async def _setup(client, txn_id):
     upload_resp = await client.post("/api/upload", files={"file": ("t.mp3", b"x", "audio/mpeg")})
     file_id = upload_resp.json()["id"]
     from app.database import get_db
+
     async with get_db() as db:
         row = await (await db.execute("SELECT user_id FROM files WHERE id = ?", (file_id,))).fetchone()
         original = json.dumps([{"start": 0, "end": 1000, "text": "original text", "speaker": "A"}])
@@ -56,8 +58,12 @@ async def test_output_limit_removes_the_placeholder_so_the_user_can_try_again():
         with patch("app.routers.analysis.get_llm_provider", return_value=provider):
             await client.post("/api/analysis/test-analysis-output-limit-retry", json={"template": "summary"})
     from app.database import get_db
+
     async with get_db() as db:
-        row = await (await db.execute(
-            "SELECT COUNT(*) FROM analyses WHERE transcription_id = ?", ("test-analysis-output-limit-retry",),
-        )).fetchone()
+        row = await (
+            await db.execute(
+                "SELECT COUNT(*) FROM analyses WHERE transcription_id = ?",
+                ("test-analysis-output-limit-retry",),
+            )
+        ).fetchone()
     assert row[0] == 0

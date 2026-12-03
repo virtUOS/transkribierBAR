@@ -1,4 +1,5 @@
 import os
+
 os.environ.setdefault("ENABLE_API_TOKENS", "true")
 os.environ.setdefault("DEV_MODE", "true")
 os.environ.setdefault("ENABLE_METRICS", "true")
@@ -8,8 +9,10 @@ os.environ.setdefault("DEFAULT_WHISPER_MODEL", "base")
 
 import asyncio
 import tempfile
+
 import pytest
 import pytest_asyncio
+
 from app.database import init_db
 
 
@@ -52,6 +55,7 @@ def fake_convert_to_mp3(monkeypatch):
 def fake_ensure_clean_asr_copy(monkeypatch):
     """Transcription start would ffprobe the same placeholder bytes. Every upload here
     gets its own ASR copy (see above), which this treats as already clean."""
+
     async def _ensure(file_path, mp3_path):
         return mp3_path
 

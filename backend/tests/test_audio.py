@@ -5,15 +5,21 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+
 import pytest
+
 from app.services import audio as audio_module
 from app.services.audio import (
-    convert_to_mp3, ensure_clean_asr_copy, get_media_duration, has_video_stream,
+    convert_to_mp3,
+    ensure_clean_asr_copy,
+    get_media_duration,
+    has_video_stream,
 )
 
 
 def _ffmpeg(*args):
     from app.services.audio import settings
+
     if shutil.which(settings.FFMPEG_PATH) is None:
         pytest.skip("ffmpeg not installed")
     subprocess.run([settings.FFMPEG_PATH, "-y", "-loglevel", "error", *args], check=True)  # noqa: S603  # executable from settings; args are the test's own literals and tmp paths
@@ -21,9 +27,12 @@ def _ffmpeg(*args):
 
 def _probe(path):
     from app.services.audio import settings
+
     return subprocess.run(  # noqa: S603  # argument list is fixed; ffprobe path comes from settings
         [settings.FFPROBE_PATH, "-show_format", "-show_streams", "-show_chapters", str(path)],
-        capture_output=True, text=True, check=True,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
 
 
@@ -33,10 +42,27 @@ async def test_mp3_tags_and_cover_stripped(tmp_path):
     _ffmpeg("-f", "lavfi", "-i", "color=c=red:s=16x16", "-frames:v", "1", str(cover))
     src = tmp_path / "in.mp3"
     _ffmpeg(
-        "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-i", str(cover),
-        "-map", "0:a", "-map", "1:v", "-c:a", "libmp3lame", "-c:v", "copy",
-        "-id3v2_version", "3", "-metadata", "title=SECRET-TITLE",
-        "-metadata:s:v", "title=Album cover", str(src),
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=1",
+        "-i",
+        str(cover),
+        "-map",
+        "0:a",
+        "-map",
+        "1:v",
+        "-c:a",
+        "libmp3lame",
+        "-c:v",
+        "copy",
+        "-id3v2_version",
+        "3",
+        "-metadata",
+        "title=SECRET-TITLE",
+        "-metadata:s:v",
+        "title=Album cover",
+        str(src),
     )
     original = src.read_bytes()
     assert "SECRET-TITLE" in _probe(src)
@@ -67,8 +93,14 @@ async def test_mislabeled_mp3_is_reencoded(tmp_path):
 async def test_mp4_metadata_stripped(tmp_path):
     src = tmp_path / "in.mp4"
     _ffmpeg(
-        "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
-        "-metadata", "title=SECRET-TITLE", "-metadata", "location=+52.27+008.04/",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=1",
+        "-metadata",
+        "title=SECRET-TITLE",
+        "-metadata",
+        "location=+52.27+008.04/",
         str(src),
     )
     probe = _probe(src)
@@ -92,6 +124,7 @@ async def test_convert_nonexistent_file_raises():
 @pytest.mark.parametrize("name", ["in.wav", "in.mp3"])
 async def test_failed_conversion_removes_partial_output(tmp_path, monkeypatch, name):
     from app.services.audio import settings
+
     fake_ffmpeg = tmp_path / "ffmpeg"
     # Like ffmpeg, writes the output file (last argument) before failing.
     fake_ffmpeg.write_text('#!/bin/sh\nfor a; do last="$a"; done\necho partial > "$last"\nexit 1\n')
@@ -113,8 +146,17 @@ async def test_legacy_passthrough_mp3_gets_a_clean_copy(tmp_path):
     """Before the ASR copy was cleaned, an MP3 upload was its own ASR copy."""
     src = tmp_path / "in.mp3"
     _ffmpeg(
-        "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "libmp3lame",
-        "-id3v2_version", "3", "-metadata", "title=SECRET-TITLE", str(src),
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=1",
+        "-c:a",
+        "libmp3lame",
+        "-id3v2_version",
+        "3",
+        "-metadata",
+        "title=SECRET-TITLE",
+        str(src),
     )
     original = src.read_bytes()
 
@@ -134,22 +176,51 @@ async def test_legacy_converted_copy_stripped_in_place(tmp_path, kind):
     asr = work / "in.mp3"
     if kind == "title":
         _ffmpeg(
-            "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
-            "-id3v2_version", "3", "-metadata", "title=SECRET-TITLE", str(asr),
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=1",
+            "-id3v2_version",
+            "3",
+            "-metadata",
+            "title=SECRET-TITLE",
+            str(asr),
         )
     elif kind == "cover":
         cover = tmp_path / "cover.png"
         _ffmpeg("-f", "lavfi", "-i", "color=c=red:s=16x16", "-frames:v", "1", str(cover))
         _ffmpeg(
-            "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-i", str(cover),
-            "-map", "0:a", "-map", "1:v", "-c:v", "copy", "-id3v2_version", "3", str(asr),
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=1",
+            "-i",
+            str(cover),
+            "-map",
+            "0:a",
+            "-map",
+            "1:v",
+            "-c:v",
+            "copy",
+            "-id3v2_version",
+            "3",
+            str(asr),
         )
     else:
         meta = tmp_path / "meta.txt"
         meta.write_text(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=SECRET-TITLE\n")
         _ffmpeg(
-            "-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-i", str(meta),
-            "-map_chapters", "1", "-id3v2_version", "3", str(asr),
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=1",
+            "-i",
+            str(meta),
+            "-map_chapters",
+            "1",
+            "-id3v2_version",
+            "3",
+            str(asr),
         )
     before = _probe(asr)
     assert "SECRET-TITLE" in before or "codec_type=video" in before
@@ -201,8 +272,19 @@ async def test_new_asr_copy_has_no_chapters(tmp_path):
         "[CHAPTER]\nTIMEBASE=1/1000\nSTART=500\nEND=1000\ntitle=Second\n"
     )
     src = tmp_path / "in.m4a"
-    _ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-i", str(chapters),
-            "-map_metadata", "1", "-c:a", "aac", str(src))
+    _ffmpeg(
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=1",
+        "-i",
+        str(chapters),
+        "-map_metadata",
+        "1",
+        "-c:a",
+        "aac",
+        str(src),
+    )
     assert "[CHAPTER]" in _probe(src)  # the fixture really has chapters
 
     out = await convert_to_mp3(str(src))
@@ -231,8 +313,17 @@ async def test_ensure_clean_copy_keeps_original_when_stripping_fails(tmp_path, m
     work = tmp_path / "work"
     work.mkdir()
     asr = work / "in.mp3"
-    _ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=1",
-            "-id3v2_version", "3", "-metadata", "title=SECRET-TITLE", str(asr))
+    _ffmpeg(
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=1",
+        "-id3v2_version",
+        "3",
+        "-metadata",
+        "title=SECRET-TITLE",
+        str(asr),
+    )
     before = asr.read_bytes()
 
     async def _fail(_in, _out, _codec):
@@ -250,8 +341,9 @@ async def test_media_duration_and_video_detection(tmp_path):
     audio = tmp_path / "a.mp3"
     _ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=2", str(audio))
     video = tmp_path / "v.mp4"
-    _ffmpeg("-f", "lavfi", "-i", "color=c=red:s=16x16:d=1", "-f", "lavfi", "-i", "sine=duration=1",
-            "-shortest", str(video))
+    _ffmpeg(
+        "-f", "lavfi", "-i", "color=c=red:s=16x16:d=1", "-f", "lavfi", "-i", "sine=duration=1", "-shortest", str(video)
+    )
 
     assert 1.9 < await get_media_duration(str(audio)) < 2.2
     assert await has_video_stream(str(audio)) is False

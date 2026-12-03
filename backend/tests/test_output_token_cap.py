@@ -27,6 +27,7 @@ The utterance cap is sized for a chunk echo. Analysis consolidates rather than
 echoes, so it must not inherit this cap from _json_chat; it carries its own,
 larger LLM_ANALYSIS_MAX_TOKENS via analysis_json_chat (test_analysis_retry).
 """
+
 import asyncio
 import importlib
 
@@ -44,12 +45,8 @@ def test_cap_clears_a_real_chunk_by_a_wide_margin():
     retries -- while staying far below the 262144 context window a runaway
     otherwise walks to.
     """
-    assert REFINEMENT_OUTPUT_TOKEN_CAP >= 3615 * 2, (
-        "cap must leave headroom over the largest measured chunk"
-    )
-    assert REFINEMENT_OUTPUT_TOKEN_CAP <= 32768, (
-        "a cap this high stops bounding anything useful"
-    )
+    assert REFINEMENT_OUTPUT_TOKEN_CAP >= 3615 * 2, "cap must leave headroom over the largest measured chunk"
+    assert REFINEMENT_OUTPUT_TOKEN_CAP <= 32768, "a cap this high stops bounding anything useful"
 
 
 @pytest.fixture
@@ -58,8 +55,10 @@ def provider(monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "test-model")
     monkeypatch.setenv("LLM_BASE_URL", "https://example.invalid/v1")
     from app import config
+
     importlib.reload(config)
     from app.services.llm import openai as openai_module
+
     importlib.reload(openai_module)
     return openai_module.OpenAIProvider()
 
@@ -87,8 +86,7 @@ def test_openai_utterance_call_sends_the_cap(provider, monkeypatch):
     seen = {}
     monkeypatch.setattr(provider._client.chat.completions, "create", _fake_create(seen))
 
-    asyncio.run(provider._json_chat("sys", "user", "refinement",
-                                    max_tokens=REFINEMENT_OUTPUT_TOKEN_CAP))
+    asyncio.run(provider._json_chat("sys", "user", "refinement", max_tokens=REFINEMENT_OUTPUT_TOKEN_CAP))
 
     assert seen.get("max_tokens") == REFINEMENT_OUTPUT_TOKEN_CAP, (
         f"expected max_tokens={REFINEMENT_OUTPUT_TOKEN_CAP}, got {seen.get('max_tokens')!r}"
@@ -119,24 +117,27 @@ def test_chunked_utterance_call_applies_the_cap():
             seen.append(max_tokens)
             return {"utterances": [{"text": "a"}], "changes_summary": "x"}
 
-    asyncio.run(base_module.chunked_utterance_call(
-        _Provider(), [{"text": "a"}],
-        build_system=lambda: "sys",
-        operation="refinement",
-        expect_same_count=True,
-    ))
-
-    assert seen == [REFINEMENT_OUTPUT_TOKEN_CAP], (
-        f"chunked call must pass the cap through, saw {seen!r}"
+    asyncio.run(
+        base_module.chunked_utterance_call(
+            _Provider(),
+            [{"text": "a"}],
+            build_system=lambda: "sys",
+            operation="refinement",
+            expect_same_count=True,
+        )
     )
+
+    assert seen == [REFINEMENT_OUTPUT_TOKEN_CAP], f"chunked call must pass the cap through, saw {seen!r}"
 
 
 def test_ollama_utterance_call_sends_the_cap(monkeypatch):
     """Parity: the other provider must bound its output too."""
     monkeypatch.setenv("LLM_PROVIDER", "ollama")
     from app import config
+
     importlib.reload(config)
     from app.services.llm import ollama as ollama_module
+
     importlib.reload(ollama_module)
 
     seen = {}
@@ -162,8 +163,7 @@ def test_ollama_utterance_call_sends_the_cap(monkeypatch):
     monkeypatch.setattr(ollama_module.httpx, "AsyncClient", lambda **kw: _Client())
 
     provider = ollama_module.OllamaProvider()
-    asyncio.run(provider._json_chat("sys", "user", "refinement",
-                                    max_tokens=REFINEMENT_OUTPUT_TOKEN_CAP))
+    asyncio.run(provider._json_chat("sys", "user", "refinement", max_tokens=REFINEMENT_OUTPUT_TOKEN_CAP))
 
     num_predict = (seen.get("options") or {}).get("num_predict")
     assert num_predict == REFINEMENT_OUTPUT_TOKEN_CAP, (

@@ -5,7 +5,7 @@ from fastapi import HTTPException, Request
 
 from app.config import settings
 from app.database import get_db
-from app.metrics import inc, auth_failures_total, api_token_auth_total, invitations_accepted_total
+from app.metrics import api_token_auth_total, auth_failures_total, inc, invitations_accepted_total
 from app.models import UserInfo
 from app.services.api_tokens import resolve_token, touch_last_used
 
@@ -38,7 +38,8 @@ async def _invitation_gate_allows(user_id: str, email: str | None) -> bool:
       different sub (edge case: admin revoked + re-invited) are also allowed.
     """
     from app.services.invitations import (
-        email_has_accepted_invitation, _now_str,
+        _now_str,
+        email_has_accepted_invitation,
     )
 
     if _is_admin_email(email):

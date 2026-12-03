@@ -3,6 +3,7 @@ operations. It called the provider directly, so title calls counted tokens but
 never a request, error or duration: three of the four LLM panels and the
 failure-ratio alert could not see them.
 """
+
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -13,9 +14,13 @@ from app.routers.transcription import _generate_title
 
 
 def _value(name):
-    return REGISTRY.get_sample_value(
-        name, {"provider": settings.LLM_PROVIDER, "model": settings.LLM_MODEL, "operation": "title"},
-    ) or 0.0
+    return (
+        REGISTRY.get_sample_value(
+            name,
+            {"provider": settings.LLM_PROVIDER, "model": settings.LLM_MODEL, "operation": "title"},
+        )
+        or 0.0
+    )
 
 
 @pytest.mark.asyncio

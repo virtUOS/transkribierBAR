@@ -1,21 +1,23 @@
 import json
 import uuid
+
 from fastapi import APIRouter, Depends, HTTPException
+
+from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import (
-    UserInfo,
-    TranscriptionPresetCreate,
-    TranscriptionPresetResponse,
     AnalysisPresetCreate,
     AnalysisPresetResponse,
+    BundleCreate,
+    BundleExpandedResponse,
+    BundleResponse,
+    ChapterHint,
     RefinementPresetCreate,
     RefinementPresetResponse,
-    BundleCreate,
-    BundleResponse,
-    BundleExpandedResponse,
-    ChapterHint,
+    TranscriptionPresetCreate,
+    TranscriptionPresetResponse,
+    UserInfo,
 )
-from app.database import get_db
 from app.router_helpers import prompt_too_long_response, resolve_whisper_model
 
 router = APIRouter()
@@ -24,6 +26,7 @@ router = APIRouter()
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _row_to_transcription_preset(row) -> TranscriptionPresetResponse:
     return TranscriptionPresetResponse(
@@ -86,6 +89,7 @@ def _row_to_bundle(row) -> BundleResponse:
 # Transcription Presets
 # ---------------------------------------------------------------------------
 
+
 @router.get("/api/presets/transcription", response_model=list[TranscriptionPresetResponse])
 async def list_transcription_presets(user: UserInfo = Depends(get_current_user)):
     async with get_db() as db:
@@ -108,8 +112,17 @@ async def create_transcription_preset(body: TranscriptionPresetCreate, user: Use
             """INSERT INTO transcription_presets
                (id, user_id, name, language, model, min_speakers, max_speakers, initial_prompt, hotwords)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (preset_id, user.id, body.name, body.language, model,
-             body.min_speakers, body.max_speakers, body.initial_prompt, body.hotwords),
+            (
+                preset_id,
+                user.id,
+                body.name,
+                body.language,
+                model,
+                body.min_speakers,
+                body.max_speakers,
+                body.initial_prompt,
+                body.hotwords,
+            ),
         )
         await db.commit()
         cursor = await db.execute("SELECT * FROM transcription_presets WHERE id = ?", (preset_id,))
@@ -131,7 +144,9 @@ async def get_transcription_preset(preset_id: str, user: UserInfo = Depends(get_
 
 
 @router.put("/api/presets/transcription/{preset_id}", response_model=TranscriptionPresetResponse)
-async def update_transcription_preset(preset_id: str, body: TranscriptionPresetCreate, user: UserInfo = Depends(get_current_user)):
+async def update_transcription_preset(
+    preset_id: str, body: TranscriptionPresetCreate, user: UserInfo = Depends(get_current_user)
+):
     model = resolve_whisper_model(body.model)
     if too_long := await prompt_too_long_response(body.initial_prompt, body.hotwords):
         return too_long
@@ -147,8 +162,16 @@ async def update_transcription_preset(preset_id: str, body: TranscriptionPresetC
                SET name = ?, language = ?, model = ?, min_speakers = ?, max_speakers = ?,
                    initial_prompt = ?, hotwords = ?, updated_at = CURRENT_TIMESTAMP
                WHERE id = ?""",
-            (body.name, body.language, model, body.min_speakers, body.max_speakers,
-             body.initial_prompt, body.hotwords, preset_id),
+            (
+                body.name,
+                body.language,
+                model,
+                body.min_speakers,
+                body.max_speakers,
+                body.initial_prompt,
+                body.hotwords,
+                preset_id,
+            ),
         )
         await db.commit()
         cursor = await db.execute("SELECT * FROM transcription_presets WHERE id = ?", (preset_id,))
@@ -173,6 +196,7 @@ async def delete_transcription_preset(preset_id: str, user: UserInfo = Depends(g
 # Analysis Presets
 # ---------------------------------------------------------------------------
 
+
 @router.get("/api/presets/analysis", response_model=list[AnalysisPresetResponse])
 async def list_analysis_presets(user: UserInfo = Depends(get_current_user)):
     async with get_db() as db:
@@ -193,8 +217,16 @@ async def create_analysis_preset(body: AnalysisPresetCreate, user: UserInfo = De
             """INSERT INTO analysis_presets
                (id, user_id, name, template, custom_prompt, language, chapter_hints, agenda)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            (preset_id, user.id, body.name, body.template, body.custom_prompt,
-             body.language, chapter_hints_json, body.agenda),
+            (
+                preset_id,
+                user.id,
+                body.name,
+                body.template,
+                body.custom_prompt,
+                body.language,
+                chapter_hints_json,
+                body.agenda,
+            ),
         )
         await db.commit()
         cursor = await db.execute("SELECT * FROM analysis_presets WHERE id = ?", (preset_id,))
@@ -216,7 +248,9 @@ async def get_analysis_preset(preset_id: str, user: UserInfo = Depends(get_curre
 
 
 @router.put("/api/presets/analysis/{preset_id}", response_model=AnalysisPresetResponse)
-async def update_analysis_preset(preset_id: str, body: AnalysisPresetCreate, user: UserInfo = Depends(get_current_user)):
+async def update_analysis_preset(
+    preset_id: str, body: AnalysisPresetCreate, user: UserInfo = Depends(get_current_user)
+):
     async with get_db() as db:
         cursor = await db.execute(
             "SELECT id FROM analysis_presets WHERE id = ? AND user_id = ?",
@@ -230,8 +264,7 @@ async def update_analysis_preset(preset_id: str, body: AnalysisPresetCreate, use
                SET name = ?, template = ?, custom_prompt = ?, language = ?,
                    chapter_hints = ?, agenda = ?, updated_at = CURRENT_TIMESTAMP
                WHERE id = ?""",
-            (body.name, body.template, body.custom_prompt, body.language,
-             chapter_hints_json, body.agenda, preset_id),
+            (body.name, body.template, body.custom_prompt, body.language, chapter_hints_json, body.agenda, preset_id),
         )
         await db.commit()
         cursor = await db.execute("SELECT * FROM analysis_presets WHERE id = ?", (preset_id,))
@@ -255,6 +288,7 @@ async def delete_analysis_preset(preset_id: str, user: UserInfo = Depends(get_cu
 # ---------------------------------------------------------------------------
 # Refinement Presets
 # ---------------------------------------------------------------------------
+
 
 @router.get("/api/presets/refinement", response_model=list[RefinementPresetResponse])
 async def list_refinement_presets(user: UserInfo = Depends(get_current_user)):
@@ -295,7 +329,9 @@ async def get_refinement_preset(preset_id: str, user: UserInfo = Depends(get_cur
 
 
 @router.put("/api/presets/refinement/{preset_id}", response_model=RefinementPresetResponse)
-async def update_refinement_preset(preset_id: str, body: RefinementPresetCreate, user: UserInfo = Depends(get_current_user)):
+async def update_refinement_preset(
+    preset_id: str, body: RefinementPresetCreate, user: UserInfo = Depends(get_current_user)
+):
     async with get_db() as db:
         cursor = await db.execute(
             "SELECT id FROM refinement_presets WHERE id = ? AND user_id = ?",
@@ -371,10 +407,18 @@ async def create_bundle(body: BundleCreate, user: UserInfo = Depends(get_current
         await _verify_bundle_preset_ownership(db, body, user.id)
         await db.execute(
             """INSERT INTO preset_bundles
-               (id, user_id, name, transcription_preset_id, analysis_preset_id, refinement_preset_id, translate_language)
+               (id, user_id, name, transcription_preset_id, analysis_preset_id, refinement_preset_id,
+                translate_language)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (bundle_id, user.id, body.name, body.transcription_preset_id,
-             body.analysis_preset_id, body.refinement_preset_id, body.translate_language),
+            (
+                bundle_id,
+                user.id,
+                body.name,
+                body.transcription_preset_id,
+                body.analysis_preset_id,
+                body.refinement_preset_id,
+                body.translate_language,
+            ),
         )
         await db.commit()
         cursor = await db.execute("SELECT * FROM preset_bundles WHERE id = ?", (bundle_id,))
@@ -410,8 +454,14 @@ async def update_bundle(bundle_id: str, body: BundleCreate, user: UserInfo = Dep
                SET name = ?, transcription_preset_id = ?, analysis_preset_id = ?,
                    refinement_preset_id = ?, translate_language = ?, updated_at = CURRENT_TIMESTAMP
                WHERE id = ?""",
-            (body.name, body.transcription_preset_id, body.analysis_preset_id,
-             body.refinement_preset_id, body.translate_language, bundle_id),
+            (
+                body.name,
+                body.transcription_preset_id,
+                body.analysis_preset_id,
+                body.refinement_preset_id,
+                body.translate_language,
+                bundle_id,
+            ),
         )
         await db.commit()
         cursor = await db.execute("SELECT * FROM preset_bundles WHERE id = ?", (bundle_id,))
@@ -460,7 +510,8 @@ async def set_default_bundle(bundle_id: str, user: UserInfo = Depends(get_curren
 async def clear_default_bundle(user: UserInfo = Depends(get_current_user)):
     async with get_db() as db:
         await db.execute(
-            "UPDATE preset_bundles SET is_default = 0, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND is_default = 1",
+            """UPDATE preset_bundles SET is_default = 0, updated_at = CURRENT_TIMESTAMP
+               WHERE user_id = ? AND is_default = 1""",
             (user.id,),
         )
         await db.commit()

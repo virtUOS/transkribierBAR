@@ -1,12 +1,14 @@
 import asyncio
 import uuid
+
 import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
-from app.main import app
-from app.database import get_db
-from app.services.api_tokens import create_token
+
 import app.routers.transcription as transcription_module
+from app.database import get_db
+from app.main import app
+from app.services.api_tokens import create_token
 
 
 async def _seed_ws_test_data(user_id: str, transcription_id: str) -> str:
@@ -38,9 +40,7 @@ def test_ws_accepts_query_param_token(monkeypatch):
     with TestClient(app) as client:
         # Seed data after lifespan has initialised _db_path
         raw_token = asyncio.run(_seed_ws_test_data(user_id, transcription_id))
-        with client.websocket_connect(
-            f"/api/ws/status/{transcription_id}?token={raw_token}"
-        ) as ws:
+        with client.websocket_connect(f"/api/ws/status/{transcription_id}?token={raw_token}") as ws:
             msg = ws.receive_json()
             assert msg["type"] == "status"
 
@@ -49,8 +49,6 @@ def test_ws_rejects_invalid_query_token(monkeypatch):
     monkeypatch.setattr(transcription_module.settings, "ENABLE_API_TOKENS", True)
     with TestClient(app) as client:
         with pytest.raises(WebSocketDisconnect) as exc:
-            with client.websocket_connect(
-                "/api/ws/status/anything?token=tw_bad"
-            ) as ws:
+            with client.websocket_connect("/api/ws/status/anything?token=tw_bad") as ws:
                 ws.receive_json()
     assert exc.value.code == 4001

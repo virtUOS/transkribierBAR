@@ -14,6 +14,7 @@ flag, and the per-request spelling of it is ignored by vLLM v0.28 (verified
 directly against the container); repetition_detection is honoured per request
 and forwarded by litellm.
 """
+
 import asyncio
 
 import pytest
@@ -31,9 +32,12 @@ def provider(monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "test-model")
     monkeypatch.setenv("LLM_BASE_URL", "https://example.invalid/v1")
     import importlib
+
     from app import config
+
     importlib.reload(config)
     from app.services.llm import openai as openai_module
+
     importlib.reload(openai_module)
     return openai_module.OpenAIProvider()
 
@@ -41,13 +45,23 @@ def provider(monkeypatch):
 def _response(content, finish_reason="stop"):
     class _M:
         pass
-    m = _M(); m.content = content
+
+    m = _M()
+    m.content = content
+
     class _C:
         pass
-    c = _C(); c.message = m; c.finish_reason = finish_reason
+
+    c = _C()
+    c.message = m
+    c.finish_reason = finish_reason
+
     class _R:
         pass
-    r = _R(); r.choices = [c]; r.usage = None
+
+    r = _R()
+    r.choices = [c]
+    r.usage = None
     return r
 
 
@@ -91,6 +105,7 @@ def test_utterance_echo_paths_do_not_send_repetition_detection(provider, monkeyp
 
 def test_repetition_detection_is_omitted_when_disabled(provider, monkeypatch):
     from app.services.llm import openai as openai_module
+
     monkeypatch.setattr(openai_module.settings, "LLM_STOP_ON_REPETITION", False)
     seen = {}
 
@@ -106,10 +121,12 @@ def test_repetition_detection_is_omitted_when_disabled(provider, monkeypatch):
 def test_json_chat_rejects_a_truncated_completion(provider, monkeypatch):
     """finish_reason=length means the cap cut the reply: the JSON is incomplete
     even if it happens to parse (a string closed by the cap), so fail loudly."""
+
     async def fake_create(**kwargs):
         return _response('{"summary": "abc', finish_reason="length")
 
     monkeypatch.setattr(provider._client.chat.completions, "create", fake_create)
     from app.services.llm.base import OutputLimitExceeded
+
     with pytest.raises(OutputLimitExceeded):
         asyncio.run(provider._json_chat("sys", "user", "analysis", max_tokens=100))

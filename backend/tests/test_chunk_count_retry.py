@@ -7,11 +7,7 @@ from app.services.llm.base import LLMProvider, chunked_utterance_call
 
 
 def _utterances(n):
-    return [
-        {"start": i * 1000, "end": i * 1000 + 500,
-         "speaker": "SPEAKER_00", "text": f"line {i}"}
-        for i in range(n)
-    ]
+    return [{"start": i * 1000, "end": i * 1000 + 500, "speaker": "SPEAKER_00", "text": f"line {i}"} for i in range(n)]
 
 
 class _DropsOnce(LLMProvider):
@@ -56,7 +52,8 @@ async def test_a_chunk_returning_the_wrong_count_is_retried():
     provider = _DropsOnce(drop_for_start=0)
     utterances = _utterances(150)
     results = await chunked_utterance_call(
-        provider, utterances,
+        provider,
+        utterances,
         build_system=lambda: "sys",
         operation="refinement",
         expect_same_count=True,
@@ -70,7 +67,8 @@ async def test_a_chunk_returning_the_wrong_count_is_retried():
 async def test_only_the_failing_chunk_is_retried_not_the_whole_job():
     provider = _DropsOnce(drop_for_start=100 * 1000)
     await chunked_utterance_call(
-        provider, _utterances(150),
+        provider,
+        _utterances(150),
         build_system=lambda: "sys",
         operation="refinement",
         expect_same_count=True,
@@ -83,7 +81,8 @@ async def test_a_chunk_that_never_matches_still_raises():
     provider = _AlwaysDrops()
     with pytest.raises(ValueError, match="utterance"):
         await chunked_utterance_call(
-            provider, _utterances(150),
+            provider,
+            _utterances(150),
             build_system=lambda: "sys",
             operation="refinement",
             expect_same_count=True,
@@ -95,7 +94,8 @@ async def test_count_is_not_enforced_when_not_requested():
     """Analysis-style calls do not return one item per input utterance."""
     provider = _AlwaysDrops()
     results = await chunked_utterance_call(
-        provider, _utterances(60),
+        provider,
+        _utterances(60),
         build_system=lambda: "sys",
         operation="analysis",
     )

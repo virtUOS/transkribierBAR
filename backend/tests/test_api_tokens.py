@@ -1,18 +1,21 @@
+from datetime import UTC
+
 import pytest
+from httpx import ASGITransport, AsyncClient
+
 import app.config as config_module
-from httpx import AsyncClient, ASGITransport
-from app.main import app
 from app.database import get_db
+from app.main import app
 from app.models import UserInfo
 from app.services.api_tokens import (
+    DuplicateTokenNameError,
+    TokenLimitError,
+    cleanup_stale_tokens,
     create_token,
     list_tokens,
-    revoke_token,
     resolve_token,
+    revoke_token,
     touch_last_used,
-    cleanup_stale_tokens,
-    TokenLimitError,
-    DuplicateTokenNameError,
 )
 
 
@@ -32,9 +35,7 @@ async def test_create_token_returns_raw_and_persists_hash():
     assert "token_hash" not in result
 
     async with get_db() as db:
-        cursor = await db.execute(
-            "SELECT token_hash FROM api_tokens WHERE id = ?", (result["id"],)
-        )
+        cursor = await db.execute("SELECT token_hash FROM api_tokens WHERE id = ?", (result["id"],))
         row = await cursor.fetchone()
         assert row is not None
         assert row["token_hash"] != result["token"]
@@ -137,16 +138,14 @@ async def test_resolve_token_rejects_unknown_token():
 
 @pytest.mark.asyncio
 async def test_cleanup_stale_tokens_removes_old_revoked_and_expired():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     async with get_db() as db:
         await _seed_user(db)
 
         # Token 1: revoked 40 days ago
         t1 = await create_token(db, user_id="u1", name="old-revoked", expires_in_days=30)
-        revoked_40_days_ago = (
-            datetime.now(timezone.utc) - timedelta(days=40)
-        ).strftime("%Y-%m-%d %H:%M:%S")
+        revoked_40_days_ago = (datetime.now(UTC) - timedelta(days=40)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute(
             "UPDATE api_tokens SET revoked_at = ? WHERE id = ?",
             (revoked_40_days_ago, t1["id"]),
@@ -154,9 +153,7 @@ async def test_cleanup_stale_tokens_removes_old_revoked_and_expired():
 
         # Token 2: expired 100 days ago
         t2 = await create_token(db, user_id="u1", name="old-expired", expires_in_days=30)
-        expired_100_days_ago = (
-            datetime.now(timezone.utc) - timedelta(days=100)
-        ).strftime("%Y-%m-%d %H:%M:%S")
+        expired_100_days_ago = (datetime.now(UTC) - timedelta(days=100)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute(
             "UPDATE api_tokens SET expires_at = ? WHERE id = ?",
             (expired_100_days_ago, t2["id"]),
@@ -198,6 +195,7 @@ async def test_create_token_cap_ignores_expired_tokens(monkeypatch):
 @pytest.mark.asyncio
 async def test_touch_last_used_updates_timestamp():
     from app.database import get_db
+
     async with get_db() as db:
         await _seed_user(db)
         t = await create_token(db, user_id="u1", name="touch-test", expires_in_days=30)
@@ -365,9 +363,7 @@ async def test_token_cannot_list_or_revoke_tokens(monkeypatch):
     assert r_list.status_code == 403
     assert r_del.status_code == 403
     async with get_db() as db:
-        cursor = await db.execute(
-            "SELECT revoked_at FROM api_tokens WHERE id = ?", (t["id"],)
-        )
+        cursor = await db.execute("SELECT revoked_at FROM api_tokens WHERE id = ?", (t["id"],))
         assert (await cursor.fetchone())["revoked_at"] is None
 
 
@@ -395,9 +391,10 @@ async def test_lowercase_bearer_scheme_cannot_manage_tokens(monkeypatch):
 
 
 def _minutes_from_now(value: str, days: int) -> float:
-    from datetime import datetime, timedelta, timezone
-    expected = datetime.now(timezone.utc) + timedelta(days=days)
-    parsed = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    from datetime import datetime, timedelta
+
+    expected = datetime.now(UTC) + timedelta(days=days)
+    parsed = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
     return abs((parsed - expected).total_seconds()) / 60
 
 
@@ -449,6 +446,7 @@ async def test_create_token_rejects_expiry_over_365(monkeypatch):
 async def test_init_db_gives_never_expiring_tokens_an_expiry(monkeypatch):
     import app.database as database
     from app.database import init_db
+
     monkeypatch.setattr(config_module.settings, "API_TOKEN_DEFAULT_EXPIRY_DAYS", 90)
     db_path = database._db_path
     fixed = "2030-01-02 03:04:05"
@@ -478,17 +476,21 @@ async def test_init_db_gives_never_expiring_tokens_an_expiry(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_list_tokens_includes_expiry_warning():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     fmt = "%Y-%m-%d %H:%M:%S"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with get_db() as db:
         await _seed_user(db)
         await db.execute(
             "INSERT INTO api_tokens (id, user_id, name, prefix, token_hash, created_at, expires_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
-                "soon-id", "u1", "soon", "tw_soon", "h",
+                "soon-id",
+                "u1",
+                "soon",
+                "tw_soon",
+                "h",
                 (now - timedelta(days=80)).strftime(fmt),
                 (now + timedelta(days=13)).strftime(fmt),
             ),
@@ -506,17 +508,21 @@ async def test_list_tokens_includes_expiry_warning():
 
 @pytest.mark.asyncio
 async def test_cleanup_deletes_token_with_expiry_notices():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     fmt = "%Y-%m-%d %H:%M:%S"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with get_db() as db:
         await _seed_user(db)
         await db.execute(
             "INSERT INTO api_tokens (id, user_id, name, prefix, token_hash, created_at, expires_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
-                "old-id", "u1", "old", "tw_old", "h",
+                "old-id",
+                "u1",
+                "old",
+                "tw_old",
+                "h",
                 (now - timedelta(days=190)).strftime(fmt),
                 (now - timedelta(days=100)).strftime(fmt),
             ),
@@ -530,9 +536,7 @@ async def test_cleanup_deletes_token_with_expiry_notices():
         deleted = await cleanup_stale_tokens(db)
 
         tokens = await (await db.execute("SELECT id FROM api_tokens")).fetchall()
-        notices = await (
-            await db.execute("SELECT token_id FROM api_token_expiry_notices")
-        ).fetchall()
+        notices = await (await db.execute("SELECT token_id FROM api_token_expiry_notices")).fetchall()
     assert deleted == 1
     assert tokens == []
     assert notices == []
@@ -540,19 +544,24 @@ async def test_cleanup_deletes_token_with_expiry_notices():
 
 async def _insert_dev_token(token_id: str, name: str, *, created_days: float, expires_days: float):
     """Insert a token of the DEV_MODE user, timed relative to now."""
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     fmt = "%Y-%m-%d %H:%M:%S"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with get_db() as db:
         await db.execute(
-            "INSERT OR IGNORE INTO users (id, email) VALUES (?, ?)", ("dev-user", "dev@localhost"),
+            "INSERT OR IGNORE INTO users (id, email) VALUES (?, ?)",
+            ("dev-user", "dev@localhost"),
         )
         await db.execute(
             "INSERT INTO api_tokens (id, user_id, name, prefix, token_hash, created_at, expires_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
-                token_id, "dev-user", name, f"tw_{token_id}", f"hash-{token_id}",
+                token_id,
+                "dev-user",
+                name,
+                f"tw_{token_id}",
+                f"hash-{token_id}",
                 (now + timedelta(days=created_days)).strftime(fmt),
                 (now + timedelta(days=expires_days)).strftime(fmt),
             ),
@@ -573,7 +582,9 @@ async def test_list_endpoint_items_carry_expiry_warning(monkeypatch):
 
     assert r.status_code == 200
     assert {i["name"]: i["expiry_warning"] for i in r.json()} == {
-        "soon": "soon", "gone": "expired", "fresh": None,
+        "soon": "soon",
+        "gone": "expired",
+        "fresh": None,
     }
 
 

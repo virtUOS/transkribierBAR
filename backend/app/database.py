@@ -1,7 +1,8 @@
 import uuid
+from contextlib import asynccontextmanager
 
 import aiosqlite
-from contextlib import asynccontextmanager
+
 from app.config import settings
 from app.services.speaker_labels import relabel_stored_speakers
 
@@ -228,13 +229,16 @@ async def init_db(db_path: str) -> None:
             await db.execute("DELETE FROM _analyses_old WHERE analysis_json IS NULL")
             # Copy existing rows, generating UUIDs in Python
             cursor = await db.execute(
-                "SELECT transcription_id, analysis_json, template, custom_prompt, language, llm_provider, llm_model, created_at FROM _analyses_old"
+                """SELECT transcription_id, analysis_json, template, custom_prompt, language,
+                          llm_provider, llm_model, created_at
+                   FROM _analyses_old"""
             )
             rows = await cursor.fetchall()
             for row in rows:
                 new_id = str(uuid.uuid4())
                 await db.execute(
-                    """INSERT INTO analyses (id, transcription_id, analysis_json, template, custom_prompt, language, llm_provider, llm_model, created_at)
+                    """INSERT INTO analyses (id, transcription_id, analysis_json, template, custom_prompt, language,
+                                            llm_provider, llm_model, created_at)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (new_id, row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7]),
                 )
@@ -263,10 +267,7 @@ async def init_db(db_path: str) -> None:
             "AND translated_utterances_json != '' "
             "AND translation_source IS NULL"
         )
-        await db.execute(
-            "UPDATE analyses SET source = 'original' "
-            "WHERE analysis_json IS NOT NULL AND source IS NULL"
-        )
+        await db.execute("UPDATE analyses SET source = 'original' WHERE analysis_json IS NOT NULL AND source IS NULL")
         # Rows from before original_result_json existed get their state at the
         # update as their original (only NULL rows change)
         await db.execute(

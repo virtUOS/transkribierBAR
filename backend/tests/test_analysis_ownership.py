@@ -1,9 +1,10 @@
 """Another user's transcription must look like a missing one, even mid-analysis."""
+
 import json
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch
 
 from app.main import app
 
@@ -18,6 +19,7 @@ async def _seed(client):
     )
     file_id = upload_resp.json()["id"]
     from app.database import get_db
+
     async with get_db() as db:
         utterances = json.dumps([{"start": 0, "end": 1000, "text": "hello", "speaker": "A"}])
         await db.execute(
@@ -40,11 +42,13 @@ async def test_other_user_gets_404_while_owner_analysis_runs():
         await _seed(client)
         with patch("app.routers.analysis.get_llm_provider", return_value=AsyncMock()):
             other = await client.post(
-                f"/api/analysis/{TXN_ID}", json={"template": "summary"},
+                f"/api/analysis/{TXN_ID}",
+                json={"template": "summary"},
                 headers={"X-Auth-Request-User": "intruder"},
             )
             owner = await client.post(
-                f"/api/analysis/{TXN_ID}", json={"template": "summary"},
+                f"/api/analysis/{TXN_ID}",
+                json={"template": "summary"},
                 headers={"X-Auth-Request-User": "owner"},
             )
     assert other.status_code == 404

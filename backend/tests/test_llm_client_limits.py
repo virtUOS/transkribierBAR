@@ -10,9 +10,12 @@ def provider(monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "test-model")
     monkeypatch.setenv("LLM_BASE_URL", "https://example.invalid/v1")
     import importlib
+
     from app import config
+
     importlib.reload(config)
     from app.services.llm import openai as openai_module
+
     importlib.reload(openai_module)
     return openai_module.OpenAIProvider()
 
@@ -42,8 +45,7 @@ def test_peak_requests_per_operation_stays_small():
     """
     peak_in_flight = LLM_CHUNK_MAX_CONCURRENT
     assert peak_in_flight <= 2, (
-        "raising chunk concurrency increases our peak footprint on an endpoint "
-        "shared with interactive users"
+        "raising chunk concurrency increases our peak footprint on an endpoint shared with interactive users"
     )
 
 
@@ -51,10 +53,7 @@ def test_a_long_transcript_cannot_fan_out_without_bound():
     """Chunk count grows with transcript length; concurrency must not."""
     from app.services.llm.prompt import chunk_utterances_for_refinement
 
-    utterances = [
-        {"start": i * 1000, "end": i * 1000 + 500, "text": "x", "speaker": "A"}
-        for i in range(2000)
-    ]
+    utterances = [{"start": i * 1000, "end": i * 1000 + 500, "text": "x", "speaker": "A"} for i in range(2000)]
     chunks = chunk_utterances_for_refinement(utterances)
     assert len(chunks) == 40, "2000 utterances at 50 per chunk"
     # However many chunks there are, only this many are ever in flight.

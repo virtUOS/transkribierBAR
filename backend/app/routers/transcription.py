@@ -4,39 +4,67 @@ import logging
 import time
 import traceback
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
+
 from app.config import settings
+from app.database import get_db
 from app.dependencies import get_current_user
-from app.router_helpers import (
-    ensure_transcription_owned, load_speaker_mappings, prompt_too_long_response, resolve_whisper_model,
+from app.metrics import (
+    active_transcriptions,
+    api_token_auth_total,
+    auth_failures_total,
+    deletions_total,
+    diarization_speakers_total,
+    downloads_total,
+    edits_saved_total,
+    errors_total,
+    gauge_dec,
+    gauge_inc,
+    inc,
+    measure_llm_operation,
+    observe,
+    speaker_renames_total,
+    transcription_audio_duration_seconds,
+    transcription_duration_seconds,
+    transcription_queue_depth,
+    transcription_queue_wait_seconds,
+    transcription_realtime_factor,
+    transcriptions_total,
+    websocket_connections_active,
+    websocket_connections_total,
+    websocket_disconnects_total,
+    websocket_messages_sent_total,
 )
 from app.models import (
-    UserInfo, TranscriptionSettings as TranscriptionSettingsModel,
-    TranscriptionStatus, TranscriptionListItem, Utterance, SpeakerMappingRequest,
-    TitleRequest, TranscriptionUpdateRequest, PromptBudgetRequest, PromptBudget,
+    PromptBudget,
+    PromptBudgetRequest,
+    SpeakerMappingRequest,
+    TitleRequest,
+    TranscriptionListItem,
+    TranscriptionStatus,
+    TranscriptionUpdateRequest,
+    UserInfo,
+    Utterance,
 )
-from app.database import get_db
-from app.services.asr import get_asr_backend
+from app.models import (
+    TranscriptionSettings as TranscriptionSettingsModel,
+)
+from app.router_helpers import (
+    ensure_transcription_owned,
+    load_speaker_mappings,
+    prompt_too_long_response,
+    resolve_whisper_model,
+)
 from app.services.api_tokens import resolve_token
+from app.services.asr import get_asr_backend
 from app.services.asr.base import TranscriptionSettings, asr_semaphore
 from app.services.audio import ensure_clean_asr_copy, get_media_duration
-from app.services.formats import generate_srt, generate_vtt, generate_txt
+from app.services.formats import generate_srt, generate_txt, generate_vtt
 from app.services.prompt_budget import PROMPT_TOKEN_LIMIT, prompt_tokens
-from app.metrics import (
-    inc, observe, gauge_inc, gauge_dec,
-    transcriptions_total, transcription_duration_seconds, active_transcriptions,
-    transcription_audio_duration_seconds, transcription_realtime_factor,
-    transcription_queue_depth, transcription_queue_wait_seconds,
-    diarization_speakers_total, edits_saved_total, speaker_renames_total,
-    downloads_total, deletions_total, errors_total,
-    websocket_connections_active, websocket_connections_total,
-    websocket_messages_sent_total, websocket_disconnects_total,
-    auth_failures_total, api_token_auth_total,
-    measure_llm_operation,
-)
 
 router = APIRouter()
 
@@ -70,7 +98,7 @@ async def start_transcription(
         mp3_path = await ensure_clean_asr_copy(file_row["file_path"], file_row["mp3_path"])
     except Exception as e:
         logging.warning("Could not prepare the ASR copy of file %s: %s", req.file_id, e)
-        raise HTTPException(status_code=422, detail="Could not prepare the audio for transcription.")
+        raise HTTPException(status_code=422, detail="Could not prepare the audio for transcription.") from e
     if mp3_path != file_row["mp3_path"]:
         async with get_db() as db:
             await db.execute("UPDATE files SET mp3_path = ? WHERE id = ?", (mp3_path, req.file_id))
@@ -84,9 +112,19 @@ async def start_transcription(
                (id, user_id, file_id, asr_backend, status, language, model,
                 min_speakers, max_speakers, initial_prompt, hotwords)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (transcription_id, user.id, req.file_id, settings.ASR_BACKEND,
-             "pending", req.language, req.model, req.min_speakers, req.max_speakers,
-             req.initial_prompt, req.hotwords),
+            (
+                transcription_id,
+                user.id,
+                req.file_id,
+                settings.ASR_BACKEND,
+                "pending",
+                req.language,
+                req.model,
+                req.min_speakers,
+                req.max_speakers,
+                req.initial_prompt,
+                req.hotwords,
+            ),
         )
         await db.commit()
 
@@ -169,8 +207,7 @@ async def _poll_until_done(backend, asr_job_id: str, audio_duration: float | Non
         if elapsed > job_timeout:
             inc(errors_total, "transcription_timeout", "asr")
             raise TimeoutError(
-                f"ASR job {asr_job_id} stuck in '{status.status}' after "
-                f"{int(elapsed)}s (limit {int(job_timeout)}s)"
+                f"ASR job {asr_job_id} stuck in '{status.status}' after {int(elapsed)}s (limit {int(job_timeout)}s)"
             )
         await asyncio.sleep(5)
 
@@ -185,13 +222,18 @@ async def _generate_title(provider, transcript_text: str) -> str:
         return await provider.generate_title(transcript_text)
 
 
-async def _run_transcription(transcription_id: str, file_path: str, req: TranscriptionSettingsModel, submitted_at: float):
+async def _run_transcription(
+    transcription_id: str, file_path: str, req: TranscriptionSettingsModel, submitted_at: float
+):
     backend = get_asr_backend()
     backend_name = settings.ASR_BACKEND
     ts = TranscriptionSettings(
-        language=req.language, model=req.model,
-        min_speakers=req.min_speakers, max_speakers=req.max_speakers,
-        initial_prompt=req.initial_prompt, hotwords=req.hotwords,
+        language=req.language,
+        model=req.model,
+        min_speakers=req.min_speakers,
+        max_speakers=req.max_speakers,
+        initial_prompt=req.initial_prompt,
+        hotwords=req.hotwords,
         request_id=transcription_id,
     )
 
@@ -201,7 +243,7 @@ async def _run_transcription(transcription_id: str, file_path: str, req: Transcr
 
     try:
         audio_duration = await asyncio.wait_for(get_media_duration(file_path), timeout=5)
-    except (asyncio.TimeoutError, Exception):
+    except (TimeoutError, Exception):
         audio_duration = None
     ts.job_timeout = _job_timeout_for(audio_duration)
     if audio_duration is not None:
@@ -223,7 +265,9 @@ async def _run_transcription(transcription_id: str, file_path: str, req: Transcr
             asr_job_id = await backend.submit(file_path, ts)
 
             async with get_db() as db:
-                await db.execute("UPDATE transcriptions SET asr_job_id = ? WHERE id = ?", (asr_job_id, transcription_id))
+                await db.execute(
+                    "UPDATE transcriptions SET asr_job_id = ? WHERE id = ?", (asr_job_id, transcription_id)
+                )
                 await db.commit()
 
             await _poll_until_done(backend, asr_job_id, audio_duration)
@@ -247,8 +291,14 @@ async def _run_transcription(transcription_id: str, file_path: str, req: Transcr
             cursor = await db.execute(
                 """UPDATE transcriptions SET status = ?, result_json = ?, original_result_json = ?,
                    detected_language = ?, completed_at = ? WHERE id = ?""",
-                ("completed", result_json, result_json, result.language,
-                 datetime.now(timezone.utc).isoformat(), transcription_id),
+                (
+                    "completed",
+                    result_json,
+                    result_json,
+                    result.language,
+                    datetime.now(UTC).isoformat(),
+                    transcription_id,
+                ),
             )
             await db.commit()
 
@@ -264,6 +314,7 @@ async def _run_transcription(transcription_id: str, file_path: str, req: Transcr
         # Generate title if LLM is available
         try:
             from app.services.llm import get_llm_provider
+
             provider = get_llm_provider()
             if provider and result.utterances:
                 transcript_text = " ".join(u.text for u in result.utterances)
@@ -336,7 +387,10 @@ async def get_status(transcription_id: str, user: UserInfo = Depends(get_current
     if not row:
         raise HTTPException(status_code=404, detail="Transcription not found")
     return TranscriptionStatus(
-        id=row["id"], status=row["status"], error=row["error_message"], error_code=row["error_code"],
+        id=row["id"],
+        status=row["status"],
+        error=row["error_message"],
+        error_code=row["error_code"],
     )
 
 
@@ -370,7 +424,8 @@ async def get_transcription(transcription_id: str, user: UserInfo = Depends(get_
         speaker_mappings = await load_speaker_mappings(db, transcription_id)
 
     return {
-        "id": row["id"], "status": row["status"],
+        "id": row["id"],
+        "status": row["status"],
         "utterances": [u.model_dump() for u in utterances],
         "text": " ".join(u.text for u in utterances),
         "language": row["language"],
@@ -409,10 +464,7 @@ async def export_transcription(transcription_id: str, format_type: str, user: Us
         media_type = "text/plain"
     else:
         content = json.dumps(
-            [
-                {**u.model_dump(), "speaker": speaker_map.get(u.speaker, u.speaker)}
-                for u in utterances
-            ],
+            [{**u.model_dump(), "speaker": speaker_map.get(u.speaker, u.speaker)} for u in utterances],
             indent=2,
         )
         media_type = "application/json"
@@ -420,6 +472,7 @@ async def export_transcription(transcription_id: str, format_type: str, user: Us
     inc(downloads_total, format_type)
 
     from fastapi.responses import Response
+
     return Response(content=content, media_type=media_type)
 
 
@@ -440,7 +493,9 @@ async def get_original_transcription(transcription_id: str, user: UserInfo = Dep
 
 
 @router.put("/api/transcription/{transcription_id}")
-async def update_transcription(transcription_id: str, body: TranscriptionUpdateRequest, user: UserInfo = Depends(get_current_user)):
+async def update_transcription(
+    transcription_id: str, body: TranscriptionUpdateRequest, user: UserInfo = Depends(get_current_user)
+):
     async with get_db() as db:
         cursor = await db.execute(
             "SELECT original_result_json FROM transcriptions WHERE id = ? AND user_id = ? AND status = 'completed'",
@@ -463,7 +518,9 @@ async def update_transcription(transcription_id: str, body: TranscriptionUpdateR
 
 
 @router.put("/api/transcription/{transcription_id}/speakers")
-async def update_speaker_mappings(transcription_id: str, request: SpeakerMappingRequest, user: UserInfo = Depends(get_current_user)):
+async def update_speaker_mappings(
+    transcription_id: str, request: SpeakerMappingRequest, user: UserInfo = Depends(get_current_user)
+):
     mappings = request.mappings
     async with get_db() as db:
         await ensure_transcription_owned(db, transcription_id, user.id)
@@ -488,6 +545,7 @@ _background_tasks: set[asyncio.Task] = set()
 @router.delete("/api/transcription/{transcription_id}")
 async def delete_transcription(transcription_id: str, user: UserInfo = Depends(get_current_user)):
     import os
+
     async with get_db() as db:
         cursor = await db.execute(
             "SELECT file_id, asr_job_id FROM transcriptions WHERE id = ? AND user_id = ?",
@@ -500,7 +558,8 @@ async def delete_transcription(transcription_id: str, user: UserInfo = Depends(g
         # Get file paths before deleting DB records
         file_id = row["file_id"]
         file_cursor = await db.execute(
-            "SELECT file_path, mp3_path FROM files WHERE id = ?", (file_id,),
+            "SELECT file_path, mp3_path FROM files WHERE id = ?",
+            (file_id,),
         )
         file_row = await file_cursor.fetchone()
 
@@ -510,7 +569,8 @@ async def delete_transcription(transcription_id: str, user: UserInfo = Depends(g
 
         # Only delete the file if no other transcriptions reference it
         other = await db.execute(
-            "SELECT 1 FROM transcriptions WHERE file_id = ? LIMIT 1", (file_id,),
+            "SELECT 1 FROM transcriptions WHERE file_id = ? LIMIT 1",
+            (file_id,),
         )
         if not await other.fetchone():
             await db.execute("DELETE FROM files WHERE id = ?", (file_id,))
@@ -560,7 +620,7 @@ async def archive_transcription(transcription_id: str, user: UserInfo = Depends(
         if not row:
             raise HTTPException(status_code=404, detail="Transcription not found")
 
-        expires_at = (datetime.now(timezone.utc) + timedelta(hours=settings.ARCHIVE_EXPIRY_HOURS)).strftime("%Y-%m-%d %H:%M:%S")
+        expires_at = (datetime.now(UTC) + timedelta(hours=settings.ARCHIVE_EXPIRY_HOURS)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute(
             "UPDATE files SET expires_at = ?, is_archived = 1 WHERE id = ?",
             (expires_at, row["file_id"]),
@@ -574,7 +634,8 @@ async def archive_transcription(transcription_id: str, user: UserInfo = Depends(
 async def list_transcriptions(user: UserInfo = Depends(get_current_user)):
     async with get_db() as db:
         cursor = await db.execute(
-            """SELECT t.id, t.file_id, f.original_filename, t.status, t.language, t.model, t.created_at, f.file_size, f.expires_at, f.is_archived, t.title, f.has_video
+            """SELECT t.id, t.file_id, f.original_filename, t.status, t.language, t.model, t.created_at,
+                      f.file_size, f.expires_at, f.is_archived, t.title, f.has_video
                FROM transcriptions t
                JOIN files f ON t.file_id = f.id
                WHERE t.user_id = ?
@@ -585,11 +646,18 @@ async def list_transcriptions(user: UserInfo = Depends(get_current_user)):
 
     return [
         TranscriptionListItem(
-            id=r["id"], file_id=r["file_id"], original_filename=r["original_filename"],
-            status=r["status"], language=r["language"], model=r["model"],
-            created_at=r["created_at"], file_size=r["file_size"],
-            expires_at=r["expires_at"], archived=bool(r["is_archived"]),
-            title=r["title"] or None, has_video=bool(r["has_video"] or 0),
+            id=r["id"],
+            file_id=r["file_id"],
+            original_filename=r["original_filename"],
+            status=r["status"],
+            language=r["language"],
+            model=r["model"],
+            created_at=r["created_at"],
+            file_size=r["file_size"],
+            expires_at=r["expires_at"],
+            archived=bool(r["is_archived"]),
+            title=r["title"] or None,
+            has_video=bool(r["has_video"] or 0),
         ).model_dump()
         for r in rows
     ]
@@ -627,8 +695,8 @@ def _title_wait_left(completed_at: str | None) -> float:
     except (TypeError, ValueError):
         return settings.LLM_TIMEOUT
     if completed.tzinfo is None:
-        completed = completed.replace(tzinfo=timezone.utc)
-    return settings.LLM_TIMEOUT - (datetime.now(timezone.utc) - completed).total_seconds()
+        completed = completed.replace(tzinfo=UTC)
+    return settings.LLM_TIMEOUT - (datetime.now(UTC) - completed).total_seconds()
 
 
 async def _send_title_when_ready(websocket: WebSocket, transcription_id: str, completed_at: str | None) -> None:
@@ -648,7 +716,7 @@ async def _send_title_when_ready(websocket: WebSocket, transcription_id: str, co
             message = await asyncio.wait_for(websocket.receive(), timeout=min(WS_POLL_SECONDS, left))
             if message["type"] == "websocket.disconnect":
                 return
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
 
         async with get_db() as db:
@@ -742,8 +810,7 @@ async def websocket_status(websocket: WebSocket, transcription_id: str):
                 # completed, and only with a provider (get_llm_provider() returns
                 # one exactly when LLM_PROVIDER is set) and utterances. Under the
                 # same condition, wait for it while the attempt runs (title NULL).
-                if (status == "completed" and row["title"] is None
-                        and settings.LLM_PROVIDER and row["has_utterances"]):
+                if status == "completed" and row["title"] is None and settings.LLM_PROVIDER and row["has_utterances"]:
                     await _send_title_when_ready(websocket, transcription_id, row["completed_at"])
                 break
 

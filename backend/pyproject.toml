@@ -1,13 +1,20 @@
-# Ruff, steps 1 and 2 of #290: only the rules the code passes once the deliberate
-# findings are annotated, F (pyflakes), S (the Bandit port) and ASYNC (blocking calls
-# in async functions). The style rules and the formatter follow in step 3, which is
-# why the line length is set now.
+# Ruff, as set up in #290: F (pyflakes), S (the Bandit port) and ASYNC (blocking calls in
+# async functions) for bugs, I (import order), UP (pyupgrade), B (bugbear) and E501 (lines
+# over 120 characters) for style, and `ruff format` for layout. The commits that applied
+# the formatter and the automatic fixes are listed in /.git-blame-ignore-revs.
 [tool.ruff]
 line-length = 120
-target-version = "py315"
+# The image runs backend/.python-version (3.15); py312 keeps the code valid for local venvs
+# on 3.12 or later, so the formatter and pyupgrade write no 3.14-only syntax (such as
+# `except A, B:` without parentheses).
+target-version = "py312"
 
 [tool.ruff.lint]
-select = ["F", "S", "ASYNC"]
+select = ["F", "S", "ASYNC", "I", "UP", "B", "E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI calls a `Depends(...)` default per request; it is not shared between calls (B008).
+extend-immutable-calls = ["fastapi.Depends"]
 
 [tool.ruff.lint.per-file-ignores]
 # Tests assert with `assert`, use fixed dummy credentials and use placeholder `/tmp` paths

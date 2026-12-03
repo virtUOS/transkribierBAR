@@ -4,6 +4,7 @@ Default behaviour (raise, cancel siblings) is what translation needs and is
 covered by test_chunk_timeout_resilience.py. Refinement opts in, because an
 unrefined range is still correct text while an untranslated one is not.
 """
+
 import asyncio
 import json
 
@@ -13,10 +14,7 @@ from app.services.llm.base import LLMProvider, chunked_utterance_call
 
 
 def _utterances(n):
-    return [
-        {"start": i * 1000, "end": i * 1000 + 500, "speaker": "S", "text": f"line {i}"}
-        for i in range(n)
-    ]
+    return [{"start": i * 1000, "end": i * 1000 + 500, "speaker": "S", "text": f"line {i}"} for i in range(n)]
 
 
 class _FailsChunk(LLMProvider):
@@ -49,8 +47,11 @@ async def test_default_still_raises():
     provider = _FailsChunk(bad_start=50_000)
     with pytest.raises(TimeoutError):
         await chunked_utterance_call(
-            provider, _utterances(150), build_system=lambda: "sys",
-            operation="refinement", expect_same_count=True,
+            provider,
+            _utterances(150),
+            build_system=lambda: "sys",
+            operation="refinement",
+            expect_same_count=True,
         )
 
 
@@ -58,8 +59,12 @@ async def test_default_still_raises():
 async def test_tolerated_request_failure_yields_none_in_place():
     provider = _FailsChunk(bad_start=50_000)
     results = await chunked_utterance_call(
-        provider, _utterances(150), build_system=lambda: "sys",
-        operation="refinement", expect_same_count=True, tolerate_failures=True,
+        provider,
+        _utterances(150),
+        build_system=lambda: "sys",
+        operation="refinement",
+        expect_same_count=True,
+        tolerate_failures=True,
     )
     assert len(results) == 3
     assert results[1] is None
@@ -71,8 +76,12 @@ async def test_tolerated_request_failure_yields_none_in_place():
 async def test_tolerated_wrong_count_yields_none_in_place():
     provider = _FailsChunk(bad_start=0, mode="short")
     results = await chunked_utterance_call(
-        provider, _utterances(100), build_system=lambda: "sys",
-        operation="refinement", expect_same_count=True, tolerate_failures=True,
+        provider,
+        _utterances(100),
+        build_system=lambda: "sys",
+        operation="refinement",
+        expect_same_count=True,
+        tolerate_failures=True,
     )
     assert results[0] is None
     assert results[1] is not None
@@ -82,8 +91,12 @@ async def test_tolerated_wrong_count_yields_none_in_place():
 async def test_siblings_are_not_cancelled_when_one_chunk_is_tolerated():
     provider = _FailsChunk(bad_start=50_000)
     await chunked_utterance_call(
-        provider, _utterances(150), build_system=lambda: "sys",
-        operation="refinement", expect_same_count=True, tolerate_failures=True,
+        provider,
+        _utterances(150),
+        build_system=lambda: "sys",
+        operation="refinement",
+        expect_same_count=True,
+        tolerate_failures=True,
     )
     # the healthy chunks were each sent exactly once and finished
     assert provider.calls.count(0) == 1
@@ -103,10 +116,15 @@ async def test_cancellation_still_propagates_when_tolerating():
         async def generate_title(self, transcript):
             return ""
 
-    task = asyncio.ensure_future(chunked_utterance_call(
-        _Hangs(), _utterances(10), build_system=lambda: "sys",
-        operation="refinement", tolerate_failures=True,
-    ))
+    task = asyncio.ensure_future(
+        chunked_utterance_call(
+            _Hangs(),
+            _utterances(10),
+            build_system=lambda: "sys",
+            operation="refinement",
+            tolerate_failures=True,
+        )
+    )
     await asyncio.sleep(0.01)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
@@ -118,8 +136,11 @@ async def test_explicit_chunks_bypass_chunking():
     provider = _FailsChunk(bad_start=-1)  # never fails
     utts = _utterances(200)
     results = await chunked_utterance_call(
-        provider, utts, build_system=lambda: "sys",
-        operation="refinement", expect_same_count=True,
+        provider,
+        utts,
+        build_system=lambda: "sys",
+        operation="refinement",
+        expect_same_count=True,
         chunks=[utts[50:100], utts[150:200]],
     )
     assert len(results) == 2

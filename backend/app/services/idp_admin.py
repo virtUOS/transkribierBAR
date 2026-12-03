@@ -10,9 +10,13 @@ class KeycloakAdminError(Exception):
 
 class KeycloakAdminClient:
     def __init__(
-        self, *,
-        base_url: str, admin_realm: str, target_realm: str,
-        client_id: str, client_secret: str,
+        self,
+        *,
+        base_url: str,
+        admin_realm: str,
+        target_realm: str,
+        client_id: str,
+        client_secret: str,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._admin_realm = admin_realm
@@ -47,9 +51,7 @@ class KeycloakAdminClient:
         except KeycloakAdminError:
             raise
         except (httpx.HTTPError, ValueError, KeyError) as e:
-            raise KeycloakAdminError(
-                f"Token acquire failed: {type(e).__name__}: {e}"
-            ) from e
+            raise KeycloakAdminError(f"Token acquire failed: {type(e).__name__}: {e}") from e
 
     async def create_user(self, *, email: str) -> str:
         """Create a user with emailVerified=False. Returns the Keycloak user id."""
@@ -64,7 +66,8 @@ class KeycloakAdminClient:
             }
             async with httpx.AsyncClient(timeout=10.0) as c:
                 resp = await c.post(
-                    url, json=body,
+                    url,
+                    json=body,
                     headers={"Authorization": f"Bearer {token}"},
                 )
             if resp.status_code == 409:
@@ -79,23 +82,24 @@ class KeycloakAdminClient:
         except KeycloakAdminError:
             raise
         except (httpx.HTTPError, ValueError, KeyError) as e:
-            raise KeycloakAdminError(
-                f"Create user failed: {type(e).__name__}: {e}"
-            ) from e
+            raise KeycloakAdminError(f"Create user failed: {type(e).__name__}: {e}") from e
 
     async def send_setup_email(
-        self, *, user_id: str, actions: list[str], redirect_uri: str,
+        self,
+        *,
+        user_id: str,
+        actions: list[str],
+        redirect_uri: str,
     ) -> None:
         try:
             token = await self._get_admin_token()
-            url = (
-                f"{self._base_url}/admin/realms/{self._target_realm}"
-                f"/users/{user_id}/execute-actions-email"
-            )
+            url = f"{self._base_url}/admin/realms/{self._target_realm}/users/{user_id}/execute-actions-email"
             params = {"redirect_uri": redirect_uri, "client_id": "account"}
             async with httpx.AsyncClient(timeout=10.0) as c:
                 resp = await c.put(
-                    url, json=actions, params=params,
+                    url,
+                    json=actions,
+                    params=params,
                     headers={"Authorization": f"Bearer {token}"},
                 )
             if resp.status_code not in (200, 204):
@@ -103,14 +107,13 @@ class KeycloakAdminClient:
         except KeycloakAdminError:
             raise
         except (httpx.HTTPError, ValueError, KeyError) as e:
-            raise KeycloakAdminError(
-                f"execute-actions-email failed: {type(e).__name__}: {e}"
-            ) from e
+            raise KeycloakAdminError(f"execute-actions-email failed: {type(e).__name__}: {e}") from e
 
 
 def build_default_client() -> KeycloakAdminClient | None:
     """Build a client from settings. Returns None if KEYCLOAK_ADMIN_URL is unset."""
     from app.config import settings
+
     if not settings.KEYCLOAK_ADMIN_URL:
         return None
     return KeycloakAdminClient(

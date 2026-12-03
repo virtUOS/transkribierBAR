@@ -7,21 +7,32 @@ from collections.abc import AsyncIterator
 from app.config import settings
 from app.metrics import inc, refinement_failed_chunks_total
 from app.models import (
-    SummaryResult, SummaryChapter,
-    ProtocolResult, ProtocolKeyPoint, ProtocolDecision, ProtocolActionItem,
-    LLMRefinementResponse, Utterance,
+    LLMRefinementResponse,
+    ProtocolActionItem,
+    ProtocolDecision,
+    ProtocolKeyPoint,
+    ProtocolResult,
+    SummaryChapter,
+    SummaryResult,
+    Utterance,
 )
 from app.services.llm.prompt import (
-    build_system_prompt, build_user_prompt, chunk_transcript, build_consolidation_prompt,
-    build_protocol_system_prompt, build_protocol_user_prompt,
-    PROTOCOL_CONSOLIDATION_PROMPT, PROTOCOL_SCHEMA,
-    build_refinement_system_prompt,
+    PROTOCOL_CONSOLIDATION_PROMPT,
+    PROTOCOL_SCHEMA,
     REFINEMENT_OUTPUT_TOKEN_CAP,
-    chunk_utterances_for_refinement,
-    chunk_ranges,
     _language_name,
+    build_consolidation_prompt,
+    build_protocol_system_prompt,
+    build_protocol_user_prompt,
+    build_refinement_system_prompt,
+    build_system_prompt,
+    build_user_prompt,
+    chunk_ranges,
+    chunk_transcript,
+    chunk_utterances_for_refinement,
 )
 from app.services.speaker_labels import with_speakers_from
+
 
 class OutputLimitExceeded(ValueError):
     """The reply reached the request's output-token cap and is incomplete.
@@ -80,7 +91,10 @@ async def analysis_json_chat(provider: "LLMProvider", system: str, user: str) ->
     for attempt in range(ANALYSIS_RETRIES + 1):
         try:
             return await provider._json_chat(
-                system, user, "analysis", max_tokens=settings.LLM_ANALYSIS_MAX_TOKENS,
+                system,
+                user,
+                "analysis",
+                max_tokens=settings.LLM_ANALYSIS_MAX_TOKENS,
             )
         except OutputLimitExceeded:
             # The repetition detector stops the known loop long before the
@@ -93,14 +107,17 @@ async def analysis_json_chat(provider: "LLMProvider", system: str, user: str) ->
             if attempt == ANALYSIS_RETRIES:
                 logging.error(
                     "analysis reply unusable after %d attempts: %s: %s",
-                    ANALYSIS_RETRIES + 1, type(e).__name__, e,
+                    ANALYSIS_RETRIES + 1,
+                    type(e).__name__,
+                    e,
                 )
-                raise MalformedReply(
-                    "The language model returned a malformed response. Please try again."
-                ) from e
+                raise MalformedReply("The language model returned a malformed response. Please try again.") from e
             logging.warning(
                 "analysis reply unusable (%s: %s), retrying (attempt %d/%d)",
-                type(e).__name__, e, attempt + 1, ANALYSIS_RETRIES + 1,
+                type(e).__name__,
+                e,
+                attempt + 1,
+                ANALYSIS_RETRIES + 1,
             )
     raise AssertionError("unreachable")
 
@@ -162,7 +179,10 @@ async def chunked_utterance_call(
                     raise
                 logging.warning(
                     "%s chunk request failed (%s: %s), retrying (attempt %d/%d)",
-                    operation, type(e).__name__, e, attempt + 1,
+                    operation,
+                    type(e).__name__,
+                    e,
+                    attempt + 1,
                     CHUNK_ERROR_RETRIES + 1,
                 )
         raise AssertionError("unreachable")
@@ -186,7 +206,11 @@ async def chunked_utterance_call(
                 return data
             logging.warning(
                 "%s chunk returned %d utterances, expected %d (attempt %d/%d)",
-                operation, last_count, len(chunk), attempt + 1, CHUNK_COUNT_RETRIES + 1,
+                operation,
+                last_count,
+                len(chunk),
+                attempt + 1,
+                CHUNK_COUNT_RETRIES + 1,
             )
         raise ValueError(
             f"The language model returned {last_count} utterances for a chunk of "
@@ -201,7 +225,10 @@ async def chunked_utterance_call(
         except Exception as e:
             logging.warning(
                 "%s chunk of %d utterances gave up after retries (%s: %s); keeping original text",
-                operation, len(chunk), type(e).__name__, e,
+                operation,
+                len(chunk),
+                type(e).__name__,
+                e,
             )
             return None
 
@@ -223,9 +250,7 @@ async def chunked_utterance_call(
 
 class LLMProvider(ABC):
     @abstractmethod
-    async def _json_chat(
-        self, system: str, user: str, operation: str, max_tokens: int | None = None
-    ) -> dict:
+    async def _json_chat(self, system: str, user: str, operation: str, max_tokens: int | None = None) -> dict:
         """Run a JSON-returning chat completion and return the parsed object.
 
         `max_tokens` bounds the reply. The utterance paths pass
@@ -245,9 +270,7 @@ class LLMProvider(ABC):
     async def generate_title(self, transcript: str) -> str:
         """Generate a short title from transcript text."""
 
-    def stream_chat(
-        self, messages: list[dict], operation: str, max_tokens: int
-    ) -> AsyncIterator[str]:
+    def stream_chat(self, messages: list[dict], operation: str, max_tokens: int) -> AsyncIterator[str]:
         """Stream a chat reply as content text chunks.
 
         Providers override this as an async generator. It raises
@@ -274,7 +297,9 @@ class LLMProvider(ABC):
             chunk_summaries.append(json.dumps(data))
 
         prompt = build_consolidation_prompt(
-            "\n\n---\n\n".join(chunk_summaries), chapter_hints, language,
+            "\n\n---\n\n".join(chunk_summaries),
+            chapter_hints,
+            language,
         )
         data = await analysis_json_chat(self, system, prompt)
         return _parse_summary(data)
@@ -287,19 +312,24 @@ class LLMProvider(ABC):
 
         if len(chunks) == 1:
             data = await analysis_json_chat(
-                self, system, build_protocol_user_prompt(chunks[0], summary_context),
+                self,
+                system,
+                build_protocol_user_prompt(chunks[0], summary_context),
             )
             return _parse_protocol(data)
 
         chunk_protocols: list[str] = []
         for chunk in chunks:
             data = await analysis_json_chat(
-                self, system, build_protocol_user_prompt(chunk, summary_context),
+                self,
+                system,
+                build_protocol_user_prompt(chunk, summary_context),
             )
             chunk_protocols.append(json.dumps(data))
 
         language_instruction = (
-            f"Respond in {_language_name(language)}." if language
+            f"Respond in {_language_name(language)}."
+            if language
             else "Respond in the same language as the content above."
         )
         prompt = PROTOCOL_CONSOLIDATION_PROMPT.format(
@@ -340,7 +370,8 @@ class LLMProvider(ABC):
         chunks = [utterances[a:b] for a, b in ranges]
 
         results = await chunked_utterance_call(
-            self, utterances,
+            self,
+            utterances,
             build_system=lambda: build_refinement_system_prompt(context),
             operation="refinement",
             expect_same_count=True,
@@ -351,7 +382,7 @@ class LLMProvider(ABC):
         refined = [dict(u) for u in utterances]
         failed_ranges: list[tuple[int, int]] = []
         summaries: list[str] = []
-        for (a, b), data in zip(ranges, results):
+        for (a, b), data in zip(ranges, results, strict=True):
             if data is None:
                 failed_ranges.append((a, b))
                 continue
@@ -361,9 +392,7 @@ class LLMProvider(ABC):
         inc(refinement_failed_chunks_total, amount=len(failed_ranges))
 
         if initial_run and ranges and not summaries:
-            raise RuntimeError(
-                f"Refinement failed: all {len(ranges)} chunks exhausted their retries."
-            )
+            raise RuntimeError(f"Refinement failed: all {len(ranges)} chunks exhausted their retries.")
 
         if previous_summary:
             summaries = [previous_summary] + summaries

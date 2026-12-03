@@ -1,7 +1,7 @@
 import hashlib
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from aiosqlite import Connection
 
@@ -29,7 +29,7 @@ class InvitationAlreadyAcceptedError(Exception):
 
 
 def _now_str() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _hash_token(raw: str) -> str:
@@ -41,7 +41,10 @@ def _normalize_email(email: str) -> str:
 
 
 async def create_invitation(
-    db: Connection, *, email: str, created_by: str,
+    db: Connection,
+    *,
+    email: str,
+    created_by: str,
 ) -> dict:
     """Create a new invitation.
 
@@ -51,20 +54,16 @@ async def create_invitation(
     created_by, accepted_at (None).
     """
     email_norm = _normalize_email(email)
-    now_dt = datetime.now(timezone.utc)
+    now_dt = datetime.now(UTC)
     now = now_dt.strftime("%Y-%m-%d %H:%M:%S")
-    expires_at = (now_dt + timedelta(days=settings.INVITATION_EXPIRY_DAYS)).strftime(
-        "%Y-%m-%d %H:%M:%S"
-    )
+    expires_at = (now_dt + timedelta(days=settings.INVITATION_EXPIRY_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
 
     cursor = await db.execute(
         "SELECT id FROM invitations WHERE email = ? AND status = 'pending' AND expires_at > ?",
         (email_norm, now),
     )
     if await cursor.fetchone() is not None:
-        raise DuplicatePendingInvitationError(
-            f"A pending invitation already exists for {email_norm}"
-        )
+        raise DuplicatePendingInvitationError(f"A pending invitation already exists for {email_norm}")
 
     raw_token = "tw_inv_" + secrets.token_urlsafe(32)
     token_hash = _hash_token(raw_token)
@@ -127,7 +126,8 @@ async def revoke_invitation(db: Connection, *, invitation_id: str) -> bool:
 
 
 async def resolve_invitation_token(db: Connection, *, raw_token: str) -> dict:
-    """Resolve a raw token, raising the specific error for revoked/accepted/expired rows (in that precedence) before the token's expiry check."""
+    """Resolve a raw token, raising the specific error for revoked/accepted/expired rows
+    (in that precedence) before the token's expiry check."""
     token_hash = _hash_token(raw_token)
     cursor = await db.execute(
         "SELECT id, email, status, expires_at FROM invitations WHERE token_hash = ?",
@@ -152,7 +152,10 @@ async def resolve_invitation_token(db: Connection, *, raw_token: str) -> dict:
 
 
 async def accept_invitation(
-    db: Connection, *, raw_token: str, user_id: str,
+    db: Connection,
+    *,
+    raw_token: str,
+    user_id: str,
 ) -> dict:
     """Mark a pending invitation as accepted.
 
@@ -192,9 +195,7 @@ async def expire_pending_invitations(db: Connection) -> int:
 
 async def cleanup_old_invitations(db: Connection) -> int:
     """Hard-delete terminal rows (expired|revoked|accepted) older than 30 days."""
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).strftime(
-        "%Y-%m-%d %H:%M:%S"
-    )
+    cutoff = (datetime.now(UTC) - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
     cursor = await db.execute(
         """
         DELETE FROM invitations

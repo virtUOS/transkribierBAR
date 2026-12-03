@@ -74,8 +74,13 @@ jobs:
 
       - name: Lint
         working-directory: backend
-        # Rules and the tests' per-file ignores live in backend/pyproject.toml (#290).
+        # Rules and the per-file ignores live in backend/pyproject.toml (#290).
         run: ruff check
+
+      - name: Check formatting
+        working-directory: backend
+        # `ruff format` in backend/ fixes what this reports.
+        run: ruff format --check
 
       - name: Test
         working-directory: backend

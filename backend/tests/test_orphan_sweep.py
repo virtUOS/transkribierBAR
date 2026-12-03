@@ -1,4 +1,5 @@
 """Media files in TEMP_PATH that no DB row references are swept after 24 h."""
+
 import os
 import time
 import uuid
@@ -30,7 +31,8 @@ async def test_orphan_sweep(tmp_path):
     async with get_db() as db:
         await db.execute("INSERT INTO users (id, email) VALUES ('u', 'u@x')")
         await db.execute(
-            "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, expires_at) "
+            "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, "
+            "expires_at) "
             "VALUES ('f', 'u', 'a.mp3', ?, ?, 'mp3', 1, '2999-01-01 00:00:00')",
             (referenced, referenced),
         )

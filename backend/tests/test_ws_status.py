@@ -1,8 +1,9 @@
 """What the status WebSocket sends about a finished transcription."""
+
 import asyncio
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -32,18 +33,24 @@ async def _seed(user_id: str, transcription_id: str, **columns) -> None:
 def test_failed_message_carries_the_error_code():
     user_id, transcription_id = str(uuid.uuid4()), str(uuid.uuid4())
     with TestClient(app) as client:
-        asyncio.run(_seed(
-            user_id, transcription_id, status="failed",
-            error_message="The server restarted while this transcription was running.",
-            error_code="server_restarted",
-        ))
+        asyncio.run(
+            _seed(
+                user_id,
+                transcription_id,
+                status="failed",
+                error_message="The server restarted while this transcription was running.",
+                error_code="server_restarted",
+            )
+        )
         with client.websocket_connect(
-            f"/api/ws/status/{transcription_id}", headers={"X-Auth-Request-User": user_id},
+            f"/api/ws/status/{transcription_id}",
+            headers={"X-Auth-Request-User": user_id},
         ) as ws:
             msg = ws.receive_json()
 
     assert msg == {
-        "type": "status", "status": "failed",
+        "type": "status",
+        "status": "failed",
         "error": "The server restarted while this transcription was running.",
         "error_code": "server_restarted",
     }
@@ -63,6 +70,7 @@ def fast_title_wait(monkeypatch):
 @pytest.fixture
 def no_title_wait(monkeypatch):
     """Fail at once, instead of after the cap, if the socket starts waiting for a title."""
+
     async def must_not_wait(*args):
         raise AssertionError("the socket waited for a title")
 
@@ -85,14 +93,17 @@ async def _set(transcription_id: str, sql: str) -> None:
 
 def _connect(client, user_id, transcription_id):
     return client.websocket_connect(
-        f"/api/ws/status/{transcription_id}", headers={"X-Auth-Request-User": user_id},
+        f"/api/ws/status/{transcription_id}",
+        headers={"X-Auth-Request-User": user_id},
     )
 
 
 def test_completed_message_carries_a_title_that_is_already_there(fast_title_wait):
     user_id, transcription_id = str(uuid.uuid4()), str(uuid.uuid4())
     with TestClient(app) as client:
-        asyncio.run(_seed(user_id, transcription_id, status="completed", result_json=UTTERANCES, title="Weekly meeting"))
+        asyncio.run(
+            _seed(user_id, transcription_id, status="completed", result_json=UTTERANCES, title="Weekly meeting")
+        )
         with _connect(client, user_id, transcription_id) as ws:
             assert ws.receive_json() == {"type": "status", "status": "completed", "title": "Weekly meeting"}
             with pytest.raises(WebSocketDisconnect):
@@ -192,11 +203,17 @@ def test_title_wait_ends_when_the_attempt_ends_without_a_title(fast_title_wait):
 def test_late_client_waits_only_for_what_is_left_of_the_cap(fast_title_wait):
     """The cap counts from completion, not from when this client connected."""
     user_id, transcription_id = str(uuid.uuid4()), str(uuid.uuid4())
-    completed_at = (datetime.now(timezone.utc) - timedelta(seconds=60)).isoformat()
+    completed_at = (datetime.now(UTC) - timedelta(seconds=60)).isoformat()
     with TestClient(app) as client:
-        asyncio.run(_seed(
-            user_id, transcription_id, status="completed", result_json=UTTERANCES, completed_at=completed_at,
-        ))
+        asyncio.run(
+            _seed(
+                user_id,
+                transcription_id,
+                status="completed",
+                result_json=UTTERANCES,
+                completed_at=completed_at,
+            )
+        )
         with _connect(client, user_id, transcription_id) as ws:
             assert ws.receive_json() == {"type": "status", "status": "completed"}
             _closes_within(ws, 1)
@@ -211,14 +228,19 @@ async def _run_with_title_reply(generate_title: AsyncMock) -> str | None:
     backend.submit.return_value = "asr-job-123"
     backend.get_status.return_value = TranscriptionStatus(id="asr-job-123", status="completed")
     backend.get_result.return_value = TranscriptionResult(
-        id="asr-job-123", status="completed",
-        utterances=[Utterance(start=0, end=1000, text="Hello", speaker=None)], text="Hello", language="en",
+        id="asr-job-123",
+        status="completed",
+        utterances=[Utterance(start=0, end=1000, text="Hello", speaker=None)],
+        text="Hello",
+        language="en",
     )
     provider = MagicMock()
     provider.generate_title = generate_title
     req = TranscriptionSettingsModel(file_id="file-1", language="en", model="base")
-    with patch("app.routers.transcription.get_asr_backend", return_value=backend), \
-         patch("app.services.llm.get_llm_provider", return_value=provider):
+    with (
+        patch("app.routers.transcription.get_asr_backend", return_value=backend),
+        patch("app.services.llm.get_llm_provider", return_value=provider),
+    ):
         await transcription_module._run_transcription("txn-1", "/nonexistent/audio.mp3", req, submitted_at=0.0)
     async with get_db() as db:
         cursor = await db.execute("SELECT status, title FROM transcriptions WHERE id = 'txn-1'")

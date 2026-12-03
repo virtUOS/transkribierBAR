@@ -1,4 +1,5 @@
 """Public (unauthenticated) guide and privacy notice pages under /handbuch."""
+
 from pathlib import Path
 
 from fastapi import APIRouter

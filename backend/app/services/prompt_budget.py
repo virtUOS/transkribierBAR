@@ -12,6 +12,7 @@ Counted with Whisper's multilingual vocabulary (assets/whisper-multilingual.tikt
 from openai/whisper at 839639a, MIT, see assets/whisper-LICENSE); for text it gives
 the same tokens as the tokenizer.json the ASR server loads.
 """
+
 import base64
 from functools import lru_cache
 from pathlib import Path
@@ -32,7 +33,10 @@ def _encoding() -> tiktoken.Encoding:
             token, rank = line.split()
             ranks[base64.b64decode(token)] = int(rank)
     return tiktoken.Encoding(
-        name="whisper-multilingual", pat_str=_PATTERN, mergeable_ranks=ranks, special_tokens={},
+        name="whisper-multilingual",
+        pat_str=_PATTERN,
+        mergeable_ranks=ranks,
+        special_tokens={},
     )
 
 

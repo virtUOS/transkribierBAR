@@ -6,6 +6,7 @@ spread — against a 360s timeout. Transcripts run to 1489 utterances (30 chunks
 so at even a 5% per-chunk timeout rate a whole-job-fails design succeeds only
 ~21% of the time. Refinement must finish slowly rather than fail fast.
 """
+
 import asyncio
 import json
 
@@ -15,11 +16,7 @@ from app.services.llm.base import LLMProvider, chunked_utterance_call
 
 
 def _utterances(n):
-    return [
-        {"start": i * 1000, "end": i * 1000 + 500,
-         "speaker": "SPEAKER_00", "text": f"line {i}"}
-        for i in range(n)
-    ]
+    return [{"start": i * 1000, "end": i * 1000 + 500, "speaker": "SPEAKER_00", "text": f"line {i}"} for i in range(n)]
 
 
 class _TimesOutOnce(LLMProvider):
@@ -58,7 +55,8 @@ class _AlwaysTimesOut(_TimesOutOnce):
 async def test_a_chunk_that_times_out_is_retried_not_fatal():
     provider = _TimesOutOnce(fail_for_start=0)
     result = await chunked_utterance_call(
-        provider, _utterances(150),
+        provider,
+        _utterances(150),
         build_system=lambda: "sys",
         operation="refinement",
         expect_same_count=True,
@@ -72,7 +70,8 @@ async def test_a_chunk_that_times_out_is_retried_not_fatal():
 async def test_only_the_timing_out_chunk_is_retried():
     provider = _TimesOutOnce(fail_for_start=100 * 1000)
     await chunked_utterance_call(
-        provider, _utterances(150),
+        provider,
+        _utterances(150),
         build_system=lambda: "sys",
         operation="refinement",
         expect_same_count=True,
@@ -85,7 +84,8 @@ async def test_a_chunk_that_never_succeeds_still_raises():
     provider = _AlwaysTimesOut()
     with pytest.raises(Exception) as exc:
         await chunked_utterance_call(
-            provider, _utterances(150),
+            provider,
+            _utterances(150),
             build_system=lambda: "sys",
             operation="refinement",
             expect_same_count=True,
@@ -98,7 +98,8 @@ async def test_timeout_retry_applies_without_count_checking():
     """Analysis-style calls benefit from timeout retries too."""
     provider = _TimesOutOnce(fail_for_start=0)
     result = await chunked_utterance_call(
-        provider, _utterances(150),
+        provider,
+        _utterances(150),
         build_system=lambda: "sys",
         operation="analysis",
     )
@@ -134,7 +135,8 @@ async def test_sibling_chunks_are_not_left_running_when_one_fails():
 
     with pytest.raises(RuntimeError):
         await chunked_utterance_call(
-            _SlowSibling(), _utterances(150),
+            _SlowSibling(),
+            _utterances(150),
             build_system=lambda: "sys",
             operation="refinement",
         )
@@ -149,6 +151,5 @@ def test_timeout_default_clears_the_measured_worst_case():
     237s. A 360s ceiling left 1.5x headroom and timed out a real refinement.
     """
     from app.config import settings
-    assert settings.LLM_TIMEOUT >= 2 * 237, (
-        "timeout must leave at least 2x headroom over the worst measured chunk"
-    )
+
+    assert settings.LLM_TIMEOUT >= 2 * 237, "timeout must leave at least 2x headroom over the worst measured chunk"

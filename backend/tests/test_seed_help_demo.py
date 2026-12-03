@@ -1,7 +1,7 @@
 import json
-from datetime import date, datetime, timedelta
 import os
 import shutil
+from datetime import date, datetime, timedelta
 
 import aiosqlite
 import pytest
@@ -33,9 +33,7 @@ async def _rows(db_path, sql, params=()):
 async def test_seed_creates_completed_transcriptions(seeded):
     db_path, _, ids = seeded
     assert set(ids) == {"transcription_de", "transcription_en", "file_de", "file_en"}
-    rows = await _rows(
-        db_path, "SELECT * FROM transcriptions WHERE user_id = 'dev-user' AND status = 'completed'"
-    )
+    rows = await _rows(db_path, "SELECT * FROM transcriptions WHERE user_id = 'dev-user' AND status = 'completed'")
     assert len(rows) == 2
     for r in rows:
         assert r["original_result_json"] == r["result_json"]
@@ -60,9 +58,7 @@ async def test_seed_generates_media(tmp_path):
 @pytest.mark.asyncio
 async def test_seed_creates_names_analysis_presets_token(seeded):
     db_path, _, ids = seeded
-    maps = await _rows(
-        db_path, "SELECT * FROM speaker_mappings WHERE transcription_id = ?", (ids["transcription_de"],)
-    )
+    maps = await _rows(db_path, "SELECT * FROM speaker_mappings WHERE transcription_id = ?", (ids["transcription_de"],))
     assert {m["original_label"] for m in maps} == {"SPEAKER_00", "SPEAKER_01"}
     analyses = await _rows(db_path, "SELECT * FROM analyses WHERE analysis_json IS NOT NULL")
     assert len(analyses) == 2
@@ -105,7 +101,7 @@ async def test_seed_base_date_shifts_timestamps(tmp_path):
 
     sql = "SELECT expires_at, created_at FROM files ORDER BY original_filename"
     base, later = await _rows(default_db, sql), await _rows(shifted_db, sql)
-    for a, b in zip(base, later):
+    for a, b in zip(base, later, strict=True):
         assert b["created_at"].startswith("2026-10-22")
         expected = date.fromisoformat(a["expires_at"][:10]) + timedelta(days=21)
         assert b["expires_at"][:10] == expected.isoformat()
