@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse, Response
 
 from app.config import settings
-from app.database import get_db
+from app.database import ensure_user, get_db
 from app.dependencies import get_session_user
 from app.metrics import api_tokens_created_total, api_tokens_revoked_total, inc
 from app.models import (
@@ -34,11 +34,7 @@ async def create_api_token(
     user: UserInfo = Depends(get_session_user),
 ):
     async with get_db() as db:
-        # Ensure user row exists (mirrors upload.py pattern)
-        await db.execute(
-            "INSERT OR IGNORE INTO users (id, email) VALUES (?, ?)",
-            (user.id, user.email),
-        )
+        await ensure_user(db, user.id, user.email)
         try:
             created = await create_token(
                 db,

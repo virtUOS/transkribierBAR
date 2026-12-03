@@ -285,6 +285,15 @@ async def init_db(db_path: str) -> None:
         await db.commit()
 
 
+async def ensure_user(db: aiosqlite.Connection, user_id: str, email: str | None) -> None:
+    """Create the user's row if it is missing.
+
+    Every table that belongs to a user references `users(id)` with foreign keys on, so a route
+    that writes the first such row for a user must call this first (#359).
+    """
+    await db.execute("INSERT OR IGNORE INTO users (id, email) VALUES (?, ?)", (user_id, email))
+
+
 @asynccontextmanager
 async def get_db(db_path: str | None = None):
     path = db_path or _db_path
