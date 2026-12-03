@@ -36,7 +36,6 @@ export function SeafileSection() {
       setIncludeAudio(c.include_audio)
       setAutoSave(c.auto_save)
     }
-    setToken('')
   }
 
   useEffect(() => {
@@ -71,6 +70,7 @@ export function SeafileSection() {
     if (token.trim()) req.token = token.trim()
     try {
       adopt(await api.saveSeafileConnection(req))
+      setToken('')
     } catch (e) {
       setErrorCode(e instanceof ApiError ? (e.code ?? 'seafile_failed') : 'seafile_failed')
     } finally {

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useStore } from '../../store'
 import i18n from '../../i18n'
 import { api, ApiError } from '../../api/client'
@@ -39,6 +39,17 @@ describe('SeafileSection', () => {
     const { container } = render(<SeafileSection />)
     expect(container).toBeEmptyDOMElement()
     expect(api.getSeafileConnection).not.toHaveBeenCalled()
+  })
+
+  it('keeps a token typed before the connection arrives', async () => {
+    let resolve!: (c: SeafileConnection) => void
+    vi.mocked(api.getSeafileConnection).mockReturnValue(new Promise((r) => { resolve = r }))
+    render(<SeafileSection />)
+    fireEvent.change(screen.getByLabelText('Library API token'), { target: { value: 'secret' } })
+    resolve(none)
+    await waitFor(() => expect(api.getSeafileConnection).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve() })
+    expect(screen.getByLabelText('Library API token')).toHaveValue('secret')
   })
 
   it('connects with the token and options, then shows the library and folder link', async () => {
