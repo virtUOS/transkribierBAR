@@ -1,4 +1,5 @@
 import os
+from urllib.parse import urlsplit
 
 from cryptography.fernet import Fernet
 from dotenv import load_dotenv
@@ -152,6 +153,8 @@ class Settings:
             allowed = ("https://", "http://") if self.DEV_MODE else ("https://",)
             if not self.SEAFILE_URL.startswith(allowed):
                 raise ValueError("SEAFILE_URL must start with https:// when ENABLE_SEAFILE is true")
+            if not urlsplit(self.SEAFILE_URL).hostname:
+                raise ValueError("SEAFILE_URL must name a host when ENABLE_SEAFILE is true")
             try:
                 Fernet(self.SEAFILE_TOKEN_KEY.encode())
             except (ValueError, TypeError):

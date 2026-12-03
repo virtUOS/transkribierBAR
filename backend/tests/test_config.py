@@ -218,3 +218,12 @@ def test_seafile_bad_key_refuses_start(monkeypatch, restore_config, key):
         env["SEAFILE_TOKEN_KEY"] = key
     with pytest.raises(ValueError, match="SEAFILE_TOKEN_KEY"):
         _reload_with(monkeypatch, **env)
+
+
+@pytest.mark.parametrize("url", ["https://", "https:///seafile", "https://:443", "https://?x", "https://@"])
+def test_seafile_url_without_host_refuses_start(monkeypatch, restore_config, url):
+    from cryptography.fernet import Fernet
+
+    env = {"ENABLE_SEAFILE": "true", "SEAFILE_URL": url, "SEAFILE_TOKEN_KEY": Fernet.generate_key().decode()}
+    with pytest.raises(ValueError, match="SEAFILE_URL"):
+        _reload_with(monkeypatch, DEV_MODE="true", **env)

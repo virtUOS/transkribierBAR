@@ -224,8 +224,8 @@ deletes anything in the library.
 | `SEAFILE_TOKEN_KEY` | empty | The Fernet key that encrypts each user's library token in the database. |
 
 With `ENABLE_SEAFILE=true`, the app refuses to start unless `SEAFILE_URL` starts
-with `https://` (or `http://` with `DEV_MODE=true`) and `SEAFILE_TOKEN_KEY` is a
-valid Fernet key. Generate a key with:
+with `https://` (or `http://` with `DEV_MODE=true`) and names a host, and
+`SEAFILE_TOKEN_KEY` is a valid Fernet key. Generate a key with:
 
 ```bash
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
