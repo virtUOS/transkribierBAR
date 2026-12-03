@@ -82,7 +82,7 @@ def test_normalize_folder(raw, expected):
 
 @pytest.mark.parametrize("raw", ["", "/", "/a/../b", "/a/\x01", "/🎙", "/a/./b", "/a\\b", "/a/ /b"])
 def test_normalize_folder_rejects(raw):
-    with pytest.raises(ValueError):  # noqa: PT011
+    with pytest.raises(ValueError, match="invalid folder"):
         normalize_folder(raw)
 
 
