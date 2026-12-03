@@ -160,6 +160,8 @@ export interface ConfigResponse {
   default_expiry_hours?: number
   archive_expiry_hours?: number
   privacy_notice?: boolean
+  seafile_enabled: boolean
+  seafile_name: string
 }
 
 export interface AnalysisTemplate {
@@ -347,4 +349,35 @@ export interface AssistantChatRequest {
   lang: 'de' | 'en'
   view: 'archive' | 'upload' | 'record' | 'detail' | 'presets' | 'settings'
   transcription_id?: string | null
+}
+
+export interface SeafileConnection {
+  connected: boolean
+  repo_name: string | null
+  folder: string | null
+  formats: string[]
+  include_audio: boolean
+  auto_save: boolean
+  error_code: string | null
+  folder_url: string | null
+}
+
+export interface SeafileConnectionRequest {
+  token?: string | null
+  folder: string
+  formats: ('txt' | 'srt' | 'vtt' | 'json')[]
+  include_audio: boolean
+  auto_save: boolean
+}
+
+export interface SeafileExport {
+  status: 'none' | 'saving' | 'saved' | 'failed'
+  saved_at: string | null
+  error_code: string | null
+  folder_url: string | null
+}
+
+export interface SeafileTextFile {
+  name: string
+  content: string
 }

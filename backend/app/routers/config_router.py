@@ -34,6 +34,8 @@ async def get_config(user: UserInfo = Depends(get_current_user)):
         archive_expiry_hours=settings.ARCHIVE_EXPIRY_HOURS,
         privacy_notice=bool(public_pages.NOTICES),
         support_assistant_enabled=support_assistant.support_assistant_available(),
+        seafile_enabled=settings.ENABLE_SEAFILE,
+        seafile_name=settings.SEAFILE_NAME if settings.ENABLE_SEAFILE else "",
     )
 
 

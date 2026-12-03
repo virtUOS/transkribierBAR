@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.config import settings
+from app.services.seafile_store import DEFAULT_FOLDER, DEFAULT_FORMATS
 
 
 class ErrorResponse(BaseModel):
@@ -284,6 +285,8 @@ class ConfigResponse(BaseModel):
     archive_expiry_hours: int = 4320
     privacy_notice: bool = False
     support_assistant_enabled: bool = False
+    seafile_enabled: bool = False
+    seafile_name: str = ""
 
 
 # --- Invitations ---
@@ -416,3 +419,45 @@ class TokenListItem(BaseModel):
     last_used_at: str | None = None
     revoked_at: str | None = None
     expiry_warning: Literal["soon", "expired"] | None = None
+
+
+class SeafileConnectionRequest(BaseModel):
+    token: str | None = None
+    folder: str = DEFAULT_FOLDER
+    formats: list[Literal["txt", "srt", "vtt", "json"]] = Field(
+        default_factory=lambda: list(DEFAULT_FORMATS), min_length=1
+    )
+    include_audio: bool = True
+    auto_save: bool = True
+
+    @field_validator("formats")
+    @classmethod
+    def _dedupe_formats(cls, v: list[str]) -> list[str]:
+        return list(dict.fromkeys(v))
+
+
+class SeafileConnectionResponse(BaseModel):
+    connected: bool
+    repo_name: str | None = None
+    folder: str | None = None
+    formats: list[str] = []
+    include_audio: bool = True
+    auto_save: bool = True
+    error_code: str | None = None
+    folder_url: str | None = None
+
+
+class SeafileTextFile(BaseModel):
+    name: str
+    content: str
+
+
+class SeafileSaveRequest(BaseModel):
+    files: list[SeafileTextFile] = []
+
+
+class SeafileExportResponse(BaseModel):
+    status: Literal["none", "saving", "saved", "failed"]
+    saved_at: str | None = None
+    error_code: str | None = None
+    folder_url: str | None = None

@@ -76,6 +76,22 @@
         "revokeFailed": "Revoking the token failed.",
         "listFailed": "Loading the tokens failed."
       }
+    },
+    "seafile": {
+      "title": "Save to {{name}}",
+      "explanation": "Connect a {{name}} library to save finished transcriptions there. In {{name}}, open the library's menu, choose Advanced, then API Token, and create a token with read-write permission. Paste it below.",
+      "tokenLabel": "Library API token",
+      "folderLabel": "Folder",
+      "formatsLegend": "Formats",
+      "optionsLegend": "Options",
+      "includeAudio": "Include the recording",
+      "autoSave": "Save automatically when a transcription finishes",
+      "connect": "Connect",
+      "saveChanges": "Save changes",
+      "disconnect": "Disconnect",
+      "disconnectConfirm": "Disconnect from {{name}}? Files already saved there stay.",
+      "openFolder": "Open {{folder}}",
+      "loadFailed": "The {{name}} connection could not be loaded."
     }
   },
   "transcription": {
@@ -536,7 +552,8 @@
       "format-viewer": "Format Viewer",
       "presets": "Presets",
       "bundles": "Bundles",
-      "api-access": "API Access"
+      "api-access": "API Access",
+      "seafile": "Save to {{seafile_name}}"
     },
     "assistant": {
       "tabManual": "Guide",
@@ -585,5 +602,30 @@
     "verifying": "Verifying invitation…",
     "redirecting": "Redirecting to set up your account…",
     "error_title": "This invitation link is not valid"
+  },
+  "seafile": {
+    "errors": {
+      "seafile_unauthorized": "The library API token is invalid or was revoked. Create a new one in {{name}}.",
+      "seafile_read_only": "The library API token can only read. It needs read-write permission.",
+      "seafile_not_found": "The library or folder was not found.",
+      "seafile_quota_exceeded": "The library is over its quota.",
+      "seafile_too_large": "There is too much to save at once.",
+      "seafile_unreachable": "{{name}} could not be reached.",
+      "seafile_interrupted": "The save was interrupted. Try again.",
+      "seafile_not_connected": "No library is connected.",
+      "seafile_save_in_progress": "A save is already running.",
+      "seafile_invalid_folder": "The folder name is not valid.",
+      "seafile_invalid_file": "A file could not be saved because its name or content is not valid.",
+      "seafile_failed": "Saving to {{name}} failed."
+    },
+    "save": {
+      "connect": "Connect {{name}}",
+      "button": "Save to {{name}}",
+      "saving": "Saving to {{name}}…",
+      "saved": "Saved to {{name}} · {{date}}",
+      "openFolder": "Open folder",
+      "saveEditsFirst": "Save your edits first.",
+      "loadFailed": "The {{name}} status could not be loaded."
+    }
   }
 }

@@ -154,6 +154,32 @@ CREATE TABLE IF NOT EXISTS invitations (
 );
 CREATE INDEX IF NOT EXISTS idx_invitations_email ON invitations(email);
 CREATE INDEX IF NOT EXISTS idx_invitations_status ON invitations(status);
+
+CREATE TABLE IF NOT EXISTS seafile_connections (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    token_encrypted TEXT NOT NULL,
+    repo_id TEXT NOT NULL,
+    repo_name TEXT NOT NULL,
+    folder TEXT NOT NULL,
+    formats TEXT NOT NULL,            -- comma-separated subset of FORMATS
+    include_audio INTEGER NOT NULL,
+    auto_save INTEGER NOT NULL,
+    error_code TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS seafile_exports (
+    transcription_id TEXT PRIMARY KEY REFERENCES transcriptions(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL,
+    folder TEXT,                      -- full library path, fixed at the first save
+    status TEXT NOT NULL,             -- saving | saved | failed
+    trigger TEXT NOT NULL,            -- auto | manual
+    error_code TEXT,
+    saved_at TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+-- Two transcriptions of one user never share a folder (NULL, not yet saved, may repeat).
+CREATE UNIQUE INDEX IF NOT EXISTS idx_seafile_exports_user_folder ON seafile_exports(user_id, folder);
 """
 
 _db_path: str = ""

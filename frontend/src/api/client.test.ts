@@ -314,3 +314,27 @@ describe('streamAssistantChat', () => {
     await expect(streamAssistantChat(body, { onDelta: () => {} })).rejects.toMatchObject({ status: 429, code: 'assistant_busy' })
   })
 })
+
+describe('Seafile connection', () => {
+  it('deleteSeafileConnection resolves on 204 without parsing a body', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
+    try {
+      await expect(api.deleteSeafileConnection()).resolves.toBeUndefined()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('deleteSeafileConnection throws an ApiError carrying the code on 409', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(
+      { detail: 'busy', code: 'seafile_save_in_progress' }, { status: 409 },
+    )))
+    try {
+      await expect(api.deleteSeafileConnection()).rejects.toMatchObject({
+        name: 'ApiError', status: 409, message: 'busy', code: 'seafile_save_in_progress',
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

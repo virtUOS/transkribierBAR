@@ -20,3 +20,4 @@ python-multipart>=0.0.34
 prometheus_client>=0.21.0
 openai>=3.60.0
 tiktoken>=0.14.0
+cryptography>=46.0

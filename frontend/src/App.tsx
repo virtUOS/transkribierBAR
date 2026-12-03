@@ -14,6 +14,7 @@ import { useBeforeUnloadWarning } from './hooks/useBeforeUnloadWarning'
 import { isOverPromptBudget, usePromptBudget } from './hooks/usePromptBudget'
 import { LoadingFallback } from './components/LoadingFallback'
 import { ChunkErrorBoundary } from './components/ChunkErrorBoundary'
+import { SeafileSave } from './components/SeafileSave'
 import { DetectedLanguage } from './components/DetectedLanguage'
 import { InviteLanding } from './components/InviteLanding'
 import { resolveModel } from './utils/models'
@@ -74,6 +75,7 @@ export function DetailActions() {
   const setCurrentView = useStore((s) => s.setCurrentView)
   const reset = useStore((s) => s.reset)
   const archiveExpiryHours = useStore((s) => s.config?.archive_expiry_hours)
+  const showSeafileSave = useStore((s) => !!s.config?.seafile_enabled && !!s.transcriptionResult)
   const [now] = useState(() => Date.now())
 
   // Ensure history is loaded (may not be if user navigated directly to detail)
@@ -148,6 +150,7 @@ export function DetailActions() {
         </svg>
         {t('transcription.delete')}
       </button>
+      {showSeafileSave && <SeafileSave transcriptionId={item.id} />}
       <span className={`text-xs ${parseServerDate(item.expires_at).getTime() - now < 24 * 60 * 60 * 1000 ? 'text-red-400' : 'text-gray-500'}`}>
         {t('transcription.expiresOn', { date: formatDate(item.expires_at, i18n.language) })}
       </span>

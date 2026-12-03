@@ -309,6 +309,23 @@ describe('renderGuidePage: links and page frame', () => {
     expect(body).toEqual(['about', 'format-viewer', 'refinement', 'presets'])
   })
 
+  it('puts the Seafile section under "Weiteres" after API access, gated by its own feature', () => {
+    const page = renderGuidePage({ ...input('de'), sections: [
+      { id: 'presets', tocLabel: 'Voreinstellungen', markdown: '# Voreinstellungen\n' },
+      { id: 'api-access', tocLabel: 'API-Zugriff', markdown: '# API-Zugriff\n', feature: 'api_tokens' },
+      { id: 'seafile', tocLabel: 'In {{seafile_name}} speichern', markdown: '# In {{seafile_name}} speichern\n', feature: 'seafile' },
+    ] })
+    const toc = page.slice(page.indexOf('<nav class="toc"'), page.indexOf('</nav>', page.indexOf('<nav class="toc"')))
+    const order = [...toc.matchAll(/class="grp">([^<]+)<|href="#([\w-]+)"/g)].map((m) => m[1] ?? m[2])
+    expect(order).toEqual(['Weiteres', 'presets', 'api-access', 'seafile'])
+    expect(toc).toMatch(/<!--tw-feature:seafile--><li><a href="#seafile">In __TW_SETTING_seafile_name__ speichern<\/a><\/li><!--\/tw-feature:seafile-->/)
+    expect(page).toMatch(/<!--tw-feature:seafile--><section id="seafile">\s*<h2 id="seafile--[^"]*">In __TW_SETTING_seafile_name__ speichern<\/h2>[\s\S]*?<\/section><!--\/tw-feature:seafile-->/)
+    expect(page).not.toContain('{{')
+    const off = applyFeatures(page, { api_tokens: true, seafile: false })
+    expect(off).not.toContain('seafile')
+    expect(off).toContain('<a href="#api-access">API-Zugriff</a>')
+  })
+
   it('makes no third-party references and has no script', () => {
     for (const page of [de, en]) {
       expect(page).not.toContain('<script')

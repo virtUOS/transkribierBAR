@@ -54,6 +54,25 @@ def test_load_corpora_fills_settings_and_features(tmp_path, monkeypatch):
     assert "Retention 3 days" in corpora["en"]
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+def test_load_corpora_keeps_the_seafile_section_only_when_enabled(tmp_path, monkeypatch, enabled):
+    monkeypatch.setattr(settings, "ENABLE_SEAFILE", enabled)
+    monkeypatch.setattr(settings, "SEAFILE_NAME", "MyShare")
+    for name in ("de.md", "en.md"):
+        _write(
+            tmp_path,
+            name,
+            "Intro\n\n<!--tw-feature:seafile-->\n# Save to __TW_SETTING_seafile_name__\n<!--/tw-feature:seafile-->",
+        )
+    corpora = support_assistant.load_corpora(str(tmp_path), False)
+    for lang in ("de", "en"):
+        assert "Intro" in corpora[lang]
+        assert ("Save to" in corpora[lang]) is enabled
+        assert ("# Save to MyShare" in corpora[lang]) is enabled
+        assert "tw-feature" not in corpora[lang]
+        assert "__TW_SETTING_" not in corpora[lang]
+
+
 def test_missing_corpus_file_is_left_out(tmp_path):
     _write(tmp_path, "en.md", "x")
     assert set(support_assistant.load_corpora(str(tmp_path), False)) == {"en"}

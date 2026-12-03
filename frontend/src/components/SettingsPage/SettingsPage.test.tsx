@@ -16,6 +16,7 @@ vi.mock('../../api/client', async (importOriginal) => ({
     createApiToken: vi.fn(),
     revokeApiToken: vi.fn(),
     listInvitations: vi.fn(),
+    getSeafileConnection: vi.fn(),
   },
 }))
 
@@ -45,6 +46,7 @@ beforeEach(async () => {
 
 describe('SettingsPage', () => {
   it('shows the API token section', async () => {
+    useStore.setState({ config: { api_tokens_enabled: true } as never })
     vi.mocked(api.listApiTokens).mockResolvedValue([])
     render(<SettingsPage />)
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument()
@@ -52,9 +54,21 @@ describe('SettingsPage', () => {
     expect(api.listInvitations).not.toHaveBeenCalled()
   })
 
+  it('does not render the token section when API tokens are off', () => {
+    useStore.setState({ config: { api_tokens_enabled: false, seafile_enabled: true } as never })
+    vi.mocked(api.getSeafileConnection).mockResolvedValue({
+      connected: false, repo_name: null, folder: null, formats: [], include_audio: false,
+      auto_save: false, error_code: null, folder_url: null,
+    })
+    render(<SettingsPage />)
+    expect(api.listApiTokens).not.toHaveBeenCalled()
+    expect(screen.queryByText('API tokens')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-help="seafile-settings"]')).not.toBeNull()
+  })
+
   it('shows invitations only for admins in invitation mode', async () => {
     vi.mocked(api.listApiTokens).mockResolvedValue([])
-    useStore.setState({ config: { is_admin: true, invitation_mode: true } as never })
+    useStore.setState({ config: { is_admin: true, invitation_mode: true, api_tokens_enabled: true } as never })
     render(<SettingsPage />)
     await waitFor(() => expect(api.listInvitations).toHaveBeenCalled())
   })

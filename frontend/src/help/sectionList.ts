@@ -4,7 +4,7 @@
  * TypeScript syntax, explicit `.ts` extensions on local imports.
  */
 
-export type HelpFeature = 'llm' | 'api_tokens'
+export type HelpFeature = 'llm' | 'api_tokens' | 'seafile'
 
 export type HelpSectionId =
   | 'about'
@@ -22,6 +22,7 @@ export type HelpSectionId =
   | 'presets'
   | 'bundles'
   | 'api-access'
+  | 'seafile'
 
 export interface HelpSection {
   id: HelpSectionId
@@ -46,4 +47,5 @@ export const sections: readonly HelpSection[] = [
   { id: 'presets', filename: '12-presets.md' },
   { id: 'bundles', filename: '13-bundles.md', feature: 'llm' },
   { id: 'api-access', filename: '14-api-access.md', feature: 'api_tokens' },
+  { id: 'seafile', filename: '15-seafile.md', feature: 'seafile' },
 ]

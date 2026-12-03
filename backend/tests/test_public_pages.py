@@ -10,9 +10,11 @@ from app.public_pages import (
     apply_features,
     fill_settings,
     format_days,
+    guide_features,
     load_privacy_notices,
     notice_fallback_note,
     privacy_notice,
+    setting_values,
 )
 from app.routers import public_pages as router_mod
 
@@ -30,6 +32,7 @@ GUIDE = """<!doctype html><html lang="{lang}"><body>
 <!--/tw-feature:contact-->
 <p>keep __TW_SETTING_retention_days__ days, v__TW_SETTING_app_version__</p>
 <!--tw-feature:llm--><section>llm section</section><!--/tw-feature:llm-->
+<!--tw-feature:seafile--><section>Save to __TW_SETTING_seafile_name__</section><!--/tw-feature:seafile-->
 <!--tw-feature:privacy--><a href="/handbuch/datenschutz/">privacy</a><!--/tw-feature:privacy-->
 </body></html>"""
 
@@ -123,6 +126,36 @@ async def test_llm_off_removes_blocks(guide_dir, monkeypatch):
     monkeypatch.setattr(settings, "LLM_PROVIDER", "")
     r = await get("/handbuch/")
     assert "llm" not in r.text.replace("tw-feature", "")
+
+
+@pytest.mark.asyncio
+async def test_seafile_off_removes_block(guide_dir, monkeypatch):
+    monkeypatch.setattr(settings, "ENABLE_SEAFILE", False)
+    for p in ("/handbuch/", "/handbuch/en/"):
+        r = await get(p)
+        assert "Save to" not in r.text
+        assert "tw-feature" not in r.text
+        assert "__TW_" not in r.text
+
+
+@pytest.mark.asyncio
+async def test_seafile_on_keeps_block_with_its_name(guide_dir, monkeypatch):
+    monkeypatch.setattr(settings, "ENABLE_SEAFILE", True)
+    monkeypatch.setattr(settings, "SEAFILE_NAME", "My<Share>")
+    for p in ("/handbuch/", "/handbuch/en/"):
+        r = await get(p)
+        assert "<section>Save to My&lt;Share&gt;</section>" in r.text
+        assert "tw-feature" not in r.text
+        assert "__TW_" not in r.text
+
+
+def test_guide_features_and_setting_values_carry_seafile(monkeypatch):
+    monkeypatch.setattr(settings, "ENABLE_SEAFILE", True)
+    monkeypatch.setattr(settings, "SEAFILE_NAME", "MyShare")
+    assert guide_features(False)["seafile"] is True
+    assert setting_values("de")["seafile_name"] == "MyShare"
+    monkeypatch.setattr(settings, "ENABLE_SEAFILE", False)
+    assert guide_features(False)["seafile"] is False
 
 
 @pytest.mark.asyncio

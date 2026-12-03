@@ -216,6 +216,13 @@ invitations_expired_total = _counter(
 )
 invitations_revoked_total = _counter("transcription_invitations_revoked_total", "Invitations revoked by an admin")
 
+# --- Seafile ---
+seafile_saves_total = _counter(
+    "transcription_seafile_saves_total",
+    "Saves to the user's Seafile library",
+    ["trigger", "result"],  # trigger: auto | manual; result: ok | failed
+)
+
 
 # --- Helper for safe instrumentation ---
 def inc(counter, *args, amount=1):
@@ -341,6 +348,11 @@ def init_label_series() -> None:
     if settings.ENABLE_SUPPORT_ASSISTANT and support_assistant_requests_total is not None:
         for result in ("ok", "busy", "llm_error", "output_limit", "aborted"):
             support_assistant_requests_total.labels(result).inc(0)
+
+    if settings.ENABLE_SEAFILE and seafile_saves_total is not None:
+        for trigger in ("auto", "manual"):
+            for result in ("ok", "failed"):
+                seafile_saves_total.labels(trigger, result).inc(0)
 
     if llm_requests_total is not None and llm_errors_total is not None:
         provider = settings.LLM_PROVIDER

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fillSettings, formatDays, placeholdersIn, toSentinels } from './helpText'
+import { SETTING_KEYS, fillSettings, formatDays, placeholdersIn, toSentinels } from './helpText'
 
 describe('helpText', () => {
   it('fills placeholders and blanks missing values', () => {
@@ -16,6 +16,11 @@ describe('helpText', () => {
     expect(toSentinels('[{{contact_email}}](mailto:{{contact_email}})')).toBe(
       '[__TW_SETTING_contact_email__](mailto:__TW_SETTING_contact_email__)',
     )
+  })
+
+  it('knows the Seafile name placeholder', () => {
+    expect(SETTING_KEYS).toContain('seafile_name')
+    expect(fillSettings('In {{seafile_name}} speichern', { seafile_name: 'MyShare' })).toBe('In MyShare speichern')
   })
 
   it('lists placeholders in use', () => {

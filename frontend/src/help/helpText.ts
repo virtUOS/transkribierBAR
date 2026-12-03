@@ -9,6 +9,7 @@ export const SETTING_KEYS = [
   'archive_retention_days',
   'default_model',
   'api_token_expiry_days',
+  'seafile_name',
 ] as const
 
 export type SettingKey = (typeof SETTING_KEYS)[number]
