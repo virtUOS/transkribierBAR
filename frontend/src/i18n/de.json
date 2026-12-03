@@ -608,7 +608,7 @@
       "seafile_read_only": "Das API-Token der Bibliothek erlaubt nur Lesen. Es benötigt Lese- und Schreibrechte.",
       "seafile_not_found": "Die Bibliothek oder der Ordner wurde nicht gefunden.",
       "seafile_quota_exceeded": "Die Bibliothek hat ihr Speicherkontingent überschritten.",
-      "seafile_too_large": "Es ist zu viel, um es auf einmal zu speichern.",
+      "seafile_too_large": "Das ist zu viel, um es auf einmal zu speichern.",
       "seafile_unreachable": "{{name}} war nicht erreichbar.",
       "seafile_interrupted": "Das Speichern wurde unterbrochen. Versuchen Sie es erneut.",
       "seafile_not_connected": "Es ist keine Bibliothek verbunden.",

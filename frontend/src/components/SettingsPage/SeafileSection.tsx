@@ -140,7 +140,7 @@ export function SeafileSection() {
             <input
               id="seafile-token"
               type="password"
-              autoComplete="off"
+              autoComplete="new-password"
               value={token}
               onChange={(e) => setToken(e.target.value)}
               className={inputClass}

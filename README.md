@@ -212,10 +212,11 @@ when a transcription finishes (the transcript in the formats they chose and, if
 they want, the recording), and with a **Save to …** button on a transcription's
 page (its current state: edits, speaker names, refinement, translation and
 analyses). Each transcription gets the folder
-`<folder>/<YYYY-MM-DD> <title or file name>` in the library (the creation date in
-UTC), with ` (2)`, ` (3)`, … added when another of the user's saved transcriptions
-already has that name. The app uses Seafile's library API tokens (Seahub 11,
-`/api/v2.1/via-repo-token/`) and never deletes anything in the library.
+`<folder>/<YYYY-MM-DD> <title, or file name without its extension>` in the library
+(the creation date in UTC), with ` (2)`, ` (3)`, … added when another of the user's
+saved transcriptions already has that name. The app uses Seafile's library API
+tokens (Seahub 11, `/api/v2.1/via-repo-token/`) and never deletes anything in the
+library.
 
 | Variable | Default | What it does |
 | --- | --- | --- |

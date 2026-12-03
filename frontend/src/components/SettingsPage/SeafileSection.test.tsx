@@ -92,6 +92,8 @@ describe('SeafileSection', () => {
     const connect = await screen.findByRole('button', { name: 'Connect' })
     expect(connect).toBeDisabled()
     expect(screen.getByLabelText('Library API token')).toHaveAttribute('type', 'password')
+    // Browsers ignore "off" on password fields; "new-password" keeps a login password out of it.
+    expect(screen.getByLabelText('Library API token')).toHaveAttribute('autocomplete', 'new-password')
     expect(screen.getByLabelText('Folder')).toHaveValue('/transkribierBAR')
     fireEvent.change(screen.getByLabelText('Library API token'), { target: { value: 'secret' } })
     fireEvent.click(screen.getByLabelText('VTT'))

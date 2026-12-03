@@ -22,6 +22,12 @@ describe('seafileErrorMessage', () => {
     expect(seafileErrorMessage('seafile_unreachable', i18n.t, 'MyLib')).toBe('MyLib could not be reached.')
   })
 
+  it('says in German that there is too much to save at once', async () => {
+    await i18n.changeLanguage('de')
+    expect(seafileErrorMessage('seafile_too_large', i18n.t, 'MyLib')).toBe('Das ist zu viel, um es auf einmal zu speichern.')
+    await i18n.changeLanguage('en')
+  })
+
   it('falls back to the generic failure for unknown or missing codes', async () => {
     await i18n.changeLanguage('en')
     const generic = seafileErrorMessage('seafile_failed', i18n.t, 'MyLib')
