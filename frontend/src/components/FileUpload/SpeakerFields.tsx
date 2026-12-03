@@ -1,3 +1,4 @@
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 interface SpeakerValues {
@@ -11,6 +12,45 @@ interface SpeakerFieldsProps extends SpeakerValues {
   disabled?: boolean
 }
 
+interface CountFieldProps {
+  id: string
+  label: string
+  value: number
+  disabled: boolean
+  onCommit: (value: number) => void
+}
+
+// Keeps what is typed until the field is left, then stores a whole number from 1 to 20.
+// Correcting every keystroke turned a cleared 1 and a typed 3 into 13, and moved the
+// other field along with each digit (#344).
+function CountField({ id, label, value, disabled, onCommit }: CountFieldProps) {
+  const [draft, setDraft] = useState<string | null>(null)
+
+  const commit = () => {
+    if (draft !== null && draft.trim() !== '' && Number.isFinite(Number(draft))) {
+      onCommit(Math.max(1, Math.min(20, Math.round(Number(draft)))))
+    }
+    setDraft(null)
+  }
+
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className="block text-xs text-gray-400 mb-1">{label}</label>
+      <input
+        id={id}
+        type="number"
+        min={1}
+        max={20}
+        value={draft ?? value}
+        disabled={disabled}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        className="bg-gray-700 text-white text-sm rounded px-3 py-1.5 w-16"
+      />
+    </div>
+  )
+}
+
 export function SpeakerFields({
   detectSpeakers,
   minSpeakers,
@@ -19,6 +59,7 @@ export function SpeakerFields({
   disabled = false,
 }: SpeakerFieldsProps) {
   const { t } = useTranslation()
+  const id = useId()
   return (
     <>
       <label className="flex items-center gap-2 py-1.5">
@@ -33,42 +74,20 @@ export function SpeakerFields({
       </label>
       {detectSpeakers && (
         <>
-          <div className="min-w-0">
-            <label className="block text-xs text-gray-400 mb-1">{t('settings.minSpeakers')}</label>
-            <input
-              type="number"
-              min={1}
-              max={20}
-              value={minSpeakers}
-              disabled={disabled}
-              onChange={(e) => {
-                const val = Math.max(1, Math.min(20, Number(e.target.value)))
-                onChange({
-                  minSpeakers: val,
-                  maxSpeakers: val > maxSpeakers ? val : maxSpeakers,
-                })
-              }}
-              className="bg-gray-700 text-white text-sm rounded px-3 py-1.5 w-16"
-            />
-          </div>
-          <div className="min-w-0">
-            <label className="block text-xs text-gray-400 mb-1">{t('settings.maxSpeakers')}</label>
-            <input
-              type="number"
-              min={1}
-              max={20}
-              value={maxSpeakers}
-              disabled={disabled}
-              onChange={(e) => {
-                const val = Math.max(1, Math.min(20, Number(e.target.value)))
-                onChange({
-                  maxSpeakers: val,
-                  minSpeakers: val < minSpeakers ? val : minSpeakers,
-                })
-              }}
-              className="bg-gray-700 text-white text-sm rounded px-3 py-1.5 w-16"
-            />
-          </div>
+          <CountField
+            id={`${id}-min`}
+            label={t('settings.minSpeakers')}
+            value={minSpeakers}
+            disabled={disabled}
+            onCommit={(val) => onChange({ minSpeakers: val, maxSpeakers: Math.max(val, maxSpeakers) })}
+          />
+          <CountField
+            id={`${id}-max`}
+            label={t('settings.maxSpeakers')}
+            value={maxSpeakers}
+            disabled={disabled}
+            onCommit={(val) => onChange({ maxSpeakers: val, minSpeakers: Math.min(val, minSpeakers) })}
+          />
         </>
       )}
     </>

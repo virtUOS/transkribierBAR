@@ -21,7 +21,7 @@ Die Gruppe **Transkription** enthält zwei Felder.
 
 Die Gruppe **Sprechende** enthält den Schalter **Sprechende erkennen**. Er ist voreingestellt eingeschaltet und trennt die Beiträge verschiedener Personen. Spricht nur eine Person, können Sie ihn ausschalten.
 
-Ist der Schalter an, können Sie die Zahl der Personen eingrenzen: **Mindestanzahl Personen** (voreingestellt 1) und **Höchstanzahl Personen** (voreingestellt 2). Erlaubt sind Werte von 1 bis 20. Setzen Sie die Mindestanzahl über die Höchstanzahl, zieht die Höchstanzahl nach, und umgekehrt.
+Ist der Schalter an, können Sie die Zahl der Personen eingrenzen: **Mindestanzahl Personen** (voreingestellt 1) und **Höchstanzahl Personen** (voreingestellt 2). Erlaubt sind Werte von 1 bis 20. Setzen Sie die Mindestanzahl über die Höchstanzahl, zieht die Höchstanzahl nach, sobald Sie das Feld verlassen, und umgekehrt.
 
 Namen für die erkannten Personen vergeben Sie nach der Transkription im Reiter **Untertitel** unter **Namen der Sprechenden**.
 
