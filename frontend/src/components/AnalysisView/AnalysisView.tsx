@@ -11,6 +11,7 @@ import { LanguageSelect } from '../LanguageSelect'
 import { PresetSelect } from '../PresetSelect/PresetSelect'
 import type { AnalysisTemplate, ChapterHint } from '../../api/types'
 
+// Individual analysis card that loads its own data on expand
 function AnalysisCard({ analysisId, transcriptionId, templates, baseName, onDelete }: {
   analysisId: string
   transcriptionId: string

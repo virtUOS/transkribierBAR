@@ -91,5 +91,3 @@ function formatResult(result: unknown, t: (key: string) => string, format: 'text
 
 export const resultToText = (result: unknown, t: (key: string) => string) => formatResult(result, t, 'text')
 export const resultToMarkdown = (result: unknown, t: (key: string) => string) => formatResult(result, t, 'markdown')
-
-// Individual analysis card that loads its own data on expand
