@@ -1,0 +1,10 @@
+# Commits that only reformat code or apply a tool's automatic fixes. GitHub's blame view
+# skips them; for `git blame` locally, run once per clone:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# A commit listed here keeps its SHA only if its pull request is merged with a merge
+# commit (not squashed or rebased).
+
+# style(backend): format with ruff format (#290)
+bd4fb5f6914fd4609ab0a697d644a3d45393668e
+# style(backend): sort imports and apply pyupgrade fixes (#290)
+f070e7a6c73594984389a9d7bbfd298de0b8ea40
