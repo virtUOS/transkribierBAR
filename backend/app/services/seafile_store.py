@@ -6,7 +6,7 @@ for the caller that talks to Seafile; it is not logged and not part of any excep
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import quote
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -31,7 +31,7 @@ class SeafileConnection:
     include_audio: bool
     auto_save: bool
     error_code: str | None
-    token: str | None  # None when it cannot be decrypted
+    token: str | None = field(repr=False)  # None when it cannot be decrypted
 
 
 def folder_url(repo_id: str, repo_name: str, path: str) -> str:

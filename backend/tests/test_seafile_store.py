@@ -116,6 +116,16 @@ async def test_save_get_delete_connection():
 
 
 @pytest.mark.asyncio
+async def test_connection_repr_leaves_out_the_token():
+    async with get_db() as db:
+        await _seed_user(db)
+        await _save(db)
+        conn = await get_connection(db, "u1")
+    assert conn.token == "tok-123"
+    assert "tok-123" not in repr(conn)
+
+
+@pytest.mark.asyncio
 async def test_undecryptable_token_gives_none(monkeypatch):
     async with get_db() as db:
         await _seed_user(db)
