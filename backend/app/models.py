@@ -284,6 +284,8 @@ class ConfigResponse(BaseModel):
     archive_expiry_hours: int = 4320
     privacy_notice: bool = False
     support_assistant_enabled: bool = False
+    seafile_enabled: bool = False
+    seafile_name: str = ""
 
 
 # --- Invitations ---

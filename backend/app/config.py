@@ -1,5 +1,6 @@
 import os
 
+from cryptography.fernet import Fernet
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -132,6 +133,14 @@ class Settings:
 
     APP_PUBLIC_URL: str = os.getenv("APP_PUBLIC_URL", "")
 
+    # Save transcriptions to the user's Seafile library. SEAFILE_TOKEN_KEY is a Fernet key
+    # (python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+    # that encrypts each user's library token in the database.
+    ENABLE_SEAFILE: bool = os.getenv("ENABLE_SEAFILE", "false").lower() in ("true", "1", "yes")
+    SEAFILE_URL: str = os.getenv("SEAFILE_URL", "").strip().rstrip("/")
+    SEAFILE_NAME: str = os.getenv("SEAFILE_NAME", "Seafile")
+    SEAFILE_TOKEN_KEY: str = os.getenv("SEAFILE_TOKEN_KEY", "")
+
     def __init__(self) -> None:
         # Fail at startup: pydantic does not validate the default_factory value in
         # CreateApiTokenRequest, so an out-of-range value would reach every token.
@@ -139,6 +148,14 @@ class Settings:
             raise ValueError(
                 f"API_TOKEN_DEFAULT_EXPIRY_DAYS must be between 1 and 365, got {self.API_TOKEN_DEFAULT_EXPIRY_DAYS}"
             )
+        if self.ENABLE_SEAFILE:
+            allowed = ("https://", "http://") if self.DEV_MODE else ("https://",)
+            if not self.SEAFILE_URL.startswith(allowed):
+                raise ValueError("SEAFILE_URL must start with https:// when ENABLE_SEAFILE is true")
+            try:
+                Fernet(self.SEAFILE_TOKEN_KEY.encode())
+            except (ValueError, TypeError):
+                raise ValueError("SEAFILE_TOKEN_KEY must be a valid Fernet key when ENABLE_SEAFILE is true") from None
 
     @property
     def db_path(self) -> str:

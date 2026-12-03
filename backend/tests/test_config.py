@@ -150,3 +150,71 @@ def test_admin_emails_lowercased_and_trimmed(monkeypatch):
     importlib.reload(config_module)
     s = config_module.settings
     assert s.ADMIN_EMAILS == ["alice@example.com", "bob@example.com"]
+
+
+def _reload_with(monkeypatch, **env):
+    import dotenv
+
+    monkeypatch.setattr(dotenv, "load_dotenv", lambda *a, **kw: None)
+    from app import config as config_module
+
+    for var in ("ENABLE_SEAFILE", "SEAFILE_URL", "SEAFILE_NAME", "SEAFILE_TOKEN_KEY", "DEV_MODE"):
+        monkeypatch.delenv(var, raising=False)
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    importlib.reload(config_module)
+    return config_module
+
+
+@pytest.fixture
+def restore_config():
+    yield
+    import os
+
+    from app import config as config_module
+
+    for var in ("ENABLE_SEAFILE", "SEAFILE_URL", "SEAFILE_TOKEN_KEY"):
+        os.environ.pop(var, None)
+
+    importlib.reload(config_module)
+
+
+def test_seafile_disabled_by_default(monkeypatch, restore_config):
+    config_module = _reload_with(monkeypatch)
+    assert config_module.settings.ENABLE_SEAFILE is False
+
+
+def test_seafile_valid_settings(monkeypatch, restore_config):
+    from cryptography.fernet import Fernet
+
+    config_module = _reload_with(
+        monkeypatch,
+        ENABLE_SEAFILE="true",
+        SEAFILE_URL="https://x.example/",
+        SEAFILE_TOKEN_KEY=Fernet.generate_key().decode(),
+        DEV_MODE="false",
+    )
+    assert config_module.settings.SEAFILE_URL == "https://x.example"
+
+
+def test_seafile_http_url_refused_outside_dev_mode(monkeypatch, restore_config):
+    from cryptography.fernet import Fernet
+
+    env = {
+        "ENABLE_SEAFILE": "true",
+        "SEAFILE_URL": "http://x.example",
+        "SEAFILE_TOKEN_KEY": Fernet.generate_key().decode(),
+    }
+    with pytest.raises(ValueError, match="SEAFILE_URL"):
+        _reload_with(monkeypatch, DEV_MODE="false", **env)
+    config_module = _reload_with(monkeypatch, DEV_MODE="true", **env)
+    assert config_module.settings.SEAFILE_URL == "http://x.example"
+
+
+@pytest.mark.parametrize("key", [None, "", "not-a-fernet-key"])
+def test_seafile_bad_key_refuses_start(monkeypatch, restore_config, key):
+    env = {"ENABLE_SEAFILE": "true", "SEAFILE_URL": "https://x.example", "DEV_MODE": "false"}
+    if key is not None:
+        env["SEAFILE_TOKEN_KEY"] = key
+    with pytest.raises(ValueError, match="SEAFILE_TOKEN_KEY"):
+        _reload_with(monkeypatch, **env)
