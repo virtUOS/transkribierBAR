@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
 from app.config import settings
-from app.database import get_db
+from app.database import ensure_user, get_db
 from app.dependencies import get_current_user
 from app.metrics import errors_total, file_renames_total, file_upload_size_bytes, file_uploads_total, inc, observe
 from app.models import FileInfo, RenameRequest, UserInfo
@@ -81,11 +81,7 @@ async def upload_file(
     expires_at = (datetime.now(UTC) + timedelta(hours=settings.DEFAULT_EXPIRY_HOURS)).strftime("%Y-%m-%d %H:%M:%S")
 
     async with get_db() as db:
-        # Ensure user exists
-        await db.execute(
-            "INSERT OR IGNORE INTO users (id, email) VALUES (?, ?)",
-            (user.id, user.email),
-        )
+        await ensure_user(db, user.id, user.email)
         await db.execute(
             """INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size,
                                   expires_at, has_video)

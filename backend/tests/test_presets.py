@@ -432,3 +432,22 @@ async def test_deleting_default_bundle_leaves_no_default(client):
     await client.put(f"/api/presets/bundles/{bundle_id}/default", headers=A)
     await client.delete(f"/api/presets/bundles/{bundle_id}", headers=A)
     assert (await client.get("/api/presets/default", headers=A)).json() is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/api/presets/transcription", {"name": "T", "language": "de"}),
+        ("/api/presets/analysis", {"name": "A", "template": "summary"}),
+        ("/api/presets/refinement", {"name": "R", "context": "Physics lecture"}),
+        ("/api/presets/bundles", {"name": "B"}),
+    ],
+)
+async def test_first_preset_of_a_user_without_a_users_row(client, path, body):
+    # https://github.com/virtUOS/transkribierBAR/issues/359: only upload and token creation made the
+    # users row, so a new user's first preset failed the foreign key with a 500.
+    newcomer = {"X-Auth-Request-User": "newcomer", "X-Auth-Request-Email": "newcomer@test.com"}
+    resp = await client.post(path, json=body, headers=newcomer)
+    assert resp.status_code == 201
+    assert (await client.get(path, headers=newcomer)).json()[0]["name"] == body["name"]

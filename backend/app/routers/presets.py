@@ -3,7 +3,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.database import get_db
+from app.database import ensure_user, get_db
 from app.dependencies import get_current_user
 from app.models import (
     AnalysisPresetCreate,
@@ -108,6 +108,7 @@ async def create_transcription_preset(body: TranscriptionPresetCreate, user: Use
         return too_long
     preset_id = str(uuid.uuid4())
     async with get_db() as db:
+        await ensure_user(db, user.id, user.email)
         await db.execute(
             """INSERT INTO transcription_presets
                (id, user_id, name, language, model, min_speakers, max_speakers, initial_prompt, hotwords)
@@ -213,6 +214,7 @@ async def create_analysis_preset(body: AnalysisPresetCreate, user: UserInfo = De
     preset_id = str(uuid.uuid4())
     chapter_hints_json = json.dumps([ch.model_dump() for ch in body.chapter_hints]) if body.chapter_hints else None
     async with get_db() as db:
+        await ensure_user(db, user.id, user.email)
         await db.execute(
             """INSERT INTO analysis_presets
                (id, user_id, name, template, custom_prompt, language, chapter_hints, agenda)
@@ -305,6 +307,7 @@ async def list_refinement_presets(user: UserInfo = Depends(get_current_user)):
 async def create_refinement_preset(body: RefinementPresetCreate, user: UserInfo = Depends(get_current_user)):
     preset_id = str(uuid.uuid4())
     async with get_db() as db:
+        await ensure_user(db, user.id, user.email)
         await db.execute(
             "INSERT INTO refinement_presets (id, user_id, name, context) VALUES (?, ?, ?, ?)",
             (preset_id, user.id, body.name, body.context),
@@ -405,6 +408,7 @@ async def create_bundle(body: BundleCreate, user: UserInfo = Depends(get_current
     bundle_id = str(uuid.uuid4())
     async with get_db() as db:
         await _verify_bundle_preset_ownership(db, body, user.id)
+        await ensure_user(db, user.id, user.email)
         await db.execute(
             """INSERT INTO preset_bundles
                (id, user_id, name, transcription_preset_id, analysis_preset_id, refinement_preset_id,
