@@ -615,6 +615,14 @@
       "seafile_invalid_folder": "Der Ordnername ist nicht gültig.",
       "seafile_invalid_file": "Eine Datei konnte nicht gespeichert werden, weil ihr Name oder Inhalt nicht gültig ist.",
       "seafile_failed": "Das Speichern in {{name}} ist fehlgeschlagen."
+    },
+    "save": {
+      "connect": "{{name}} verbinden",
+      "button": "In {{name}} speichern",
+      "saving": "Speichern in {{name}} …",
+      "saved": "In {{name}} gespeichert · {{date}}",
+      "openFolder": "Ordner öffnen",
+      "saveEditsFirst": "Speichern Sie zuerst Ihre Änderungen."
     }
   }
 }

@@ -615,6 +615,14 @@
       "seafile_invalid_folder": "The folder name is not valid.",
       "seafile_invalid_file": "A file could not be saved because its name or content is not valid.",
       "seafile_failed": "Saving to {{name}} failed."
+    },
+    "save": {
+      "connect": "Connect {{name}}",
+      "button": "Save to {{name}}",
+      "saving": "Saving to {{name}}…",
+      "saved": "Saved to {{name}} · {{date}}",
+      "openFolder": "Open folder",
+      "saveEditsFirst": "Save your edits first."
     }
   }
 }

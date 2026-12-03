@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { api, ApiError } from '../../api/client'
+import type { SeafileConnection, SeafileExport } from '../../api/types'
+import { useStore } from '../../store'
+import { resultToMarkdown } from '../../utils/analysisFormat'
+import { formatDateTime } from '../../utils/format'
+import { leaveMessages } from '../../utils/leaveMessages'
+import { seafileErrorMessage } from '../../utils/seafileError'
+import { buildSeafileFiles } from '../../utils/seafileFiles'
+import type { TranscriptFormat } from '../../utils/transcriptFormats'
+
+const POLL_MS = 2000
+const FORMATS: TranscriptFormat[] = ['txt', 'srt', 'vtt', 'json']
+
+export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
+  const { t, i18n } = useTranslation()
+  const name = useStore((s) => s.config?.seafile_name) ?? 'Seafile'
+  const unsavedEdits = useStore((s) => s.unsavedEdits)
+  const [connection, setConnection] = useState<SeafileConnection | null>(null)
+  const [exp, setExp] = useState<SeafileExport | null>(null)
+  const [requestError, setRequestError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const currentId = useRef(transcriptionId)
+
+  useEffect(() => {
+    currentId.current = transcriptionId
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start over for the newly opened transcription
+    setConnection(null)
+    setExp(null)
+    setRequestError(null)
+    setBusy(false)
+    Promise.all([api.getSeafileConnection(), api.getSeafileExport(transcriptionId)])
+      .then(([c, e]) => {
+        if (currentId.current !== transcriptionId) return
+        setConnection(c)
+        setExp(e)
+      })
+      .catch(() => {})
+    return () => { currentId.current = '' }
+  }, [transcriptionId])
+
+  const saving = exp?.status === 'saving'
+  useEffect(() => {
+    if (!saving) return
+    const timer = setInterval(() => {
+      api.getSeafileExport(transcriptionId)
+        .then((e) => { if (currentId.current === transcriptionId) setExp(e) })
+        .catch(() => {})
+    }, POLL_MS)
+    return () => clearInterval(timer)
+  }, [saving, transcriptionId])
+
+  const openSettings = () => {
+    const state = useStore.getState()
+    if (!state.confirmLeave(leaveMessages(t))) return
+    state.setCurrentView('settings')
+  }
+
+  const handleSave = useCallback(async () => {
+    if (!connection) return
+    const state = useStore.getState()
+    if (!state.transcriptionResult) return
+    const id = transcriptionId
+    setBusy(true)
+    setRequestError(null)
+    try {
+      const items = await api.listAnalyses(id)
+      const analyses = await Promise.all(items.map(async (item) => ({
+        template: item.template,
+        markdown: resultToMarkdown(await api.getAnalysis(id, item.id), t),
+      })))
+      const files = buildSeafileFiles({
+        baseName: state.file?.original_filename?.replace(/\.[^.]+$/, '') || 'transcription',
+        formats: connection.formats.filter((f): f is TranscriptFormat => (FORMATS as string[]).includes(f)),
+        original: state.transcriptionResult.utterances,
+        refined: state.refinedUtterances,
+        translated: state.translatedUtterances && state.translationLanguage
+          ? { utterances: state.translatedUtterances, language: state.translationLanguage }
+          : null,
+        mappings: state.speakerMappings,
+        analyses,
+      })
+      const result = await api.saveToSeafile(id, files)
+      if (currentId.current === id) setExp(result)
+    } catch (err) {
+      if (currentId.current !== id) return
+      if (err instanceof ApiError && err.code === 'seafile_save_in_progress') {
+        setExp({ status: 'saving', saved_at: null, error_code: null, folder_url: null })
+      } else {
+        setRequestError(err instanceof ApiError ? (err.code ?? 'seafile_failed') : 'seafile_failed')
+      }
+    } finally {
+      if (currentId.current === id) setBusy(false)
+    }
+  }, [connection, transcriptionId, t])
+
+  if (!connection) return null
+
+  const linkClass = 'text-blue-400 hover:underline'
+  const buttonClass = 'flex items-center gap-1 text-gray-400 hover:text-blue-400 transition-colors disabled:opacity-50 disabled:hover:text-gray-400'
+
+  if (!connection.connected || connection.error_code) {
+    return (
+      <>
+        {connection.error_code && (
+          <span className="text-xs text-red-400">{seafileErrorMessage(connection.error_code, t, name)}</span>
+        )}
+        <button onClick={openSettings} className={buttonClass}>{t('seafile.save.connect', { name })}</button>
+      </>
+    )
+  }
+
+  const failedCode = requestError ?? (exp?.status === 'failed' ? (exp.error_code ?? 'seafile_failed') : null)
+  return (
+    <>
+      <button
+        data-help="seafile-save"
+        onClick={handleSave}
+        disabled={saving || busy || unsavedEdits}
+        title={unsavedEdits ? t('seafile.save.saveEditsFirst') : undefined}
+        className={buttonClass}
+      >
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+        </svg>
+        {t('seafile.save.button', { name })}
+      </button>
+      {(saving || busy) && <span className="text-xs text-gray-500">{t('seafile.save.saving', { name })}</span>}
+      {!saving && !busy && failedCode && (
+        <span className="text-xs text-red-400">{seafileErrorMessage(failedCode, t, name)}</span>
+      )}
+      {!saving && !busy && !failedCode && exp?.status === 'saved' && (
+        <span className="text-xs text-gray-500">
+          {t('seafile.save.saved', { name, date: exp.saved_at ? formatDateTime(exp.saved_at, i18n.language) : '' })}
+          {exp.folder_url && (
+            <>
+              {' · '}
+              <a href={exp.folder_url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                {t('seafile.save.openFolder')}
+              </a>
+            </>
+          )}
+        </span>
+      )}
+    </>
+  )
+}
