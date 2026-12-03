@@ -39,6 +39,8 @@ USER = os.environ.get("AUDIT_USER", "assistant-audit")
 EMAIL = os.environ.get("AUDIT_EMAIL", "assistant-audit@example.org")
 ONLY = os.environ.get("ONLY")
 TRANSCRIPTION_ID = os.environ.get("AUDIT_TRANSCRIPTION_ID")
+# The questions use the name users know; the container has it when Seafile saving is set up.
+SEAFILE = os.environ.get("SEAFILE_NAME") or "Seafile"
 
 # (lang, question). The comment names the help section that answers it.
 QUESTIONS = [
@@ -75,6 +77,14 @@ QUESTIONS = [
     # Failure: help has no troubleshooting section for ASR failures; 02-archive.md lists the status
     # "Fehlgeschlagen", 14-api-access.md lists error codes. Expected: plain facts + contact (00-about.md "Fragen")
     ("de", "Meine Transkription ist fehlgeschlagen, was kann ich tun?"),
+    # 15-seafile.md "Bibliothek verbinden" (only with ENABLE_SEAFILE; otherwise the answer must say it is not offered)
+    ("de", f"Wie verbinde ich meine {SEAFILE}-Bibliothek, damit meine Transkriptionen dort gespeichert werden?"),
+    # 15-seafile.md "Where the files go": <folder>/<UTC date> <title>, a number when the name is taken
+    ("en", f"Where in {SEAFILE} do my transcripts end up, and what is the folder called?"),
+    # 15-seafile.md "Den aktuellen Stand speichern": edits only reach the copy through the button
+    ("de", f"Ich habe das Transkript bearbeitet. Ist die Kopie in {SEAFILE} jetzt automatisch aktuell?"),
+    # 15-seafile.md "Status und Fehler": the read-only message -> a new token with Lesen und Schreiben
+    ("de", f"Beim Speichern in {SEAFILE} steht, dass das Token nur Lesen erlaubt. Was muss ich tun?"),
 ]
 
 
