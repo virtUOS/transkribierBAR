@@ -16,9 +16,9 @@ Der Ordner wird beim ersten Speichern festgelegt. Spätere Speichervorgänge der
 
 Erstellen Sie zuerst in {{seafile_name}} ein API-Token für die Bibliothek:
 
-1. Öffnen Sie in {{seafile_name}} das Menü der Bibliothek, in die gespeichert werden soll, und wählen Sie **Erweitert** und dann **API-Token**.
-2. Geben Sie dem Token einen Namen, zum Beispiel transkribierBAR, und erstellen Sie es mit Lese- und Schreibrechten.
-3. Kopieren Sie das Token.
+1. Zeigen Sie in {{seafile_name}} auf die Bibliothek, in die gespeichert werden soll, und öffnen Sie mit dem kleinen Pfeil daneben ihr Menü. Wählen Sie **Erweitert** und dann **API Token**.
+2. Geben Sie unter **Name der App** einen Namen ein, zum Beispiel transkribierBAR. Wählen Sie unter **Berechtigung** die Option **Lesen und Schreiben** und klicken Sie auf **Absenden**.
+3. Kopieren Sie das Token, das in der Spalte **API Token** erscheint.
 
 Klicken Sie dann in der Kopfzeile von transkribierBAR auf **Einstellungen**. Fügen Sie im Bereich **In {{seafile_name}} speichern** das Token in das Feld **API-Token der Bibliothek** ein. Die anderen Felder sind voreingestellt:
 

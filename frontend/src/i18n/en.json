@@ -79,7 +79,7 @@
     },
     "seafile": {
       "title": "Save to {{name}}",
-      "explanation": "Connect a {{name}} library to save finished transcriptions there. In {{name}}, open the library's menu, choose Advanced, then API Token, and create a token with read-write permission. Paste it below.",
+      "explanation": "Connect a {{name}} library to save finished transcriptions there. In {{name}}, open the library's menu, choose Advanced, then API Token, and create a token with the permission Read-Write. Paste it below.",
       "tokenLabel": "Library API token",
       "folderLabel": "Folder",
       "formatsLegend": "Formats",

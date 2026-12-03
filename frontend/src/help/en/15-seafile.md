@@ -16,9 +16,9 @@ The folder is fixed at the first save. Later saves of the same transcription go 
 
 First create an API token for the library in {{seafile_name}}:
 
-1. In {{seafile_name}}, open the menu of the library you want to save into, choose **Advanced**, then **API Token**.
-2. Enter a name for the token, for example transkribierBAR, and create it with read-write permission.
-3. Copy the token.
+1. In {{seafile_name}}, point at the library you want to save into and open its menu with the small arrow next to it. Choose **Advanced**, then **API Token**.
+2. Under **App Name**, enter a name, for example transkribierBAR. Under **Permission**, choose **Read-Write**, then click **Submit**.
+3. Copy the token that appears in the **API Token** column.
 
 Then click **Settings** in the header of transkribierBAR. In the **Save to {{seafile_name}}** section, paste the token into **Library API token**. The other fields come preset:
 

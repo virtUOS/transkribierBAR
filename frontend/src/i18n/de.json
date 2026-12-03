@@ -79,7 +79,7 @@
     },
     "seafile": {
       "title": "In {{name}} speichern",
-      "explanation": "Verbinden Sie eine {{name}}-Bibliothek, um fertige Transkriptionen dort zu speichern. Öffnen Sie in {{name}} das Menü der Bibliothek, wählen Sie Erweitert und dann API-Token, und erstellen Sie ein Token mit Lese- und Schreibrechten. Fügen Sie es unten ein.",
+      "explanation": "Verbinden Sie eine {{name}}-Bibliothek, um fertige Transkriptionen dort zu speichern. Öffnen Sie in {{name}} das Menü der Bibliothek, wählen Sie Erweitert und dann API Token, und erstellen Sie ein Token mit der Berechtigung Lesen und Schreiben. Fügen Sie es unten ein.",
       "tokenLabel": "API-Token der Bibliothek",
       "folderLabel": "Ordner",
       "formatsLegend": "Formate",
