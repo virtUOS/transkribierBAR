@@ -3,7 +3,7 @@
 # style rules and the formatter in step 3, which is why the line length is set now.
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+target-version = "py315"
 
 [tool.ruff.lint]
 select = ["F", "S"]

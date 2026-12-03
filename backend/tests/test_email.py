@@ -229,7 +229,7 @@ def relay_settings(port: int) -> SimpleNamespace:
 
 
 def test_relay_that_accepted_the_mail_but_fumbles_quit_counts_as_sent():
-    """Python 3.12's `with SMTP()` raises on a QUIT reply other than 221, after the relay took the mail."""
+    """Python's `with SMTP()` raises on a QUIT reply other than 221, after the relay took the mail."""
     with fake_relay(quit_reply=b"250 2.0.0 Bye") as (port, seen):
         with patch("app.services.email.settings", relay_settings(port)):
             send_token_expiry_email(to_email="owner@example.com", subject="Subject", body="Body\n")
