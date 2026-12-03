@@ -8,6 +8,8 @@ import { seafileErrorMessage } from '../../utils/seafileError'
 type Format = SeafileConnectionRequest['formats'][number]
 const FORMATS: Format[] = ['txt', 'srt', 'vtt', 'json']
 const DEFAULT_FOLDER = '/transkribierBAR'
+// The backend's defaults for a new connection.
+const DEFAULT_FORMATS: Format[] = ['txt', 'srt']
 
 const inputClass = 'w-full bg-gray-900 border border-gray-600 rounded px-3 py-1.5 text-sm text-white'
 const checkClass = 'flex items-center gap-2 text-sm text-gray-200'
@@ -21,9 +23,9 @@ export function SeafileSection() {
   const [connection, setConnection] = useState<SeafileConnection | null>(null)
   const [token, setToken] = useState('')
   const [folder, setFolder] = useState(DEFAULT_FOLDER)
-  const [formats, setFormats] = useState<Format[]>(['txt'])
-  const [includeAudio, setIncludeAudio] = useState(false)
-  const [autoSave, setAutoSave] = useState(false)
+  const [formats, setFormats] = useState<Format[]>(DEFAULT_FORMATS)
+  const [includeAudio, setIncludeAudio] = useState(true)
+  const [autoSave, setAutoSave] = useState(true)
   const [busy, setBusy] = useState(false)
   // Raw code, translated at render time so it follows a language switch.
   const [errorCode, setErrorCode] = useState<string | null>(null)
@@ -87,9 +89,9 @@ export function SeafileSection() {
       setConnection(null)
       setToken('')
       setFolder(DEFAULT_FOLDER)
-      setFormats(['txt'])
-      setIncludeAudio(false)
-      setAutoSave(false)
+      setFormats(DEFAULT_FORMATS)
+      setIncludeAudio(true)
+      setAutoSave(true)
     } catch (e) {
       setErrorCode(e instanceof ApiError ? (e.code ?? 'seafile_failed') : 'seafile_failed')
     } finally {

@@ -41,6 +41,24 @@ describe('SeafileSection', () => {
     expect(api.getSeafileConnection).not.toHaveBeenCalled()
   })
 
+  it('starts the unconnected form with the backend defaults and sends them with only the token', async () => {
+    vi.mocked(api.getSeafileConnection).mockResolvedValue(none)
+    vi.mocked(api.saveSeafileConnection).mockResolvedValue(connected)
+    render(<SeafileSection />)
+    await screen.findByRole('button', { name: 'Connect' })
+    expect(screen.getByLabelText('TXT')).toBeChecked()
+    expect(screen.getByLabelText('SRT')).toBeChecked()
+    expect(screen.getByLabelText('VTT')).not.toBeChecked()
+    expect(screen.getByLabelText('JSON')).not.toBeChecked()
+    expect(screen.getByLabelText('Include the recording')).toBeChecked()
+    expect(screen.getByLabelText('Save automatically when a transcription finishes')).toBeChecked()
+    fireEvent.change(screen.getByLabelText('Library API token'), { target: { value: 'secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    await waitFor(() => expect(api.saveSeafileConnection).toHaveBeenCalledWith({
+      token: 'secret', folder: '/transkribierBAR', formats: ['txt', 'srt'], include_audio: true, auto_save: true,
+    }))
+  })
+
   it('keeps a token typed before the connection arrives', async () => {
     let resolve!: (c: SeafileConnection) => void
     vi.mocked(api.getSeafileConnection).mockReturnValue(new Promise((r) => { resolve = r }))
@@ -61,12 +79,12 @@ describe('SeafileSection', () => {
     expect(screen.getByLabelText('Library API token')).toHaveAttribute('type', 'password')
     expect(screen.getByLabelText('Folder')).toHaveValue('/transkribierBAR')
     fireEvent.change(screen.getByLabelText('Library API token'), { target: { value: 'secret' } })
-    fireEvent.click(screen.getByLabelText('SRT'))
+    fireEvent.click(screen.getByLabelText('VTT'))
     fireEvent.click(screen.getByLabelText('Include the recording'))
     fireEvent.click(screen.getByLabelText('Save automatically when a transcription finishes'))
     fireEvent.click(connect)
     await waitFor(() => expect(api.saveSeafileConnection).toHaveBeenCalledWith({
-      token: 'secret', folder: '/transkribierBAR', formats: ['txt', 'srt'], include_audio: true, auto_save: true,
+      token: 'secret', folder: '/transkribierBAR', formats: ['txt', 'srt', 'vtt'], include_audio: false, auto_save: false,
     }))
     expect(await screen.findByText('My Library')).toBeInTheDocument()
     const link = screen.getByRole('link', { name: /transkribierBAR/ })
@@ -79,6 +97,7 @@ describe('SeafileSection', () => {
     vi.mocked(api.getSeafileConnection).mockResolvedValue(none)
     render(<SeafileSection />)
     const txt = await screen.findByLabelText('TXT')
+    fireEvent.click(screen.getByLabelText('SRT'))
     expect(txt).toBeChecked()
     fireEvent.click(txt)
     expect(txt).toBeChecked()
