@@ -34,7 +34,8 @@ const saved: SeafileExport = {
 const initialState = useStore.getState()
 
 beforeEach(async () => {
-  vi.clearAllMocks()
+  // Also drops the queued mockResolvedValueOnce answers a test did not use.
+  vi.resetAllMocks()
   useStore.setState(initialState, true)
   useStore.setState({
     config: { seafile_enabled: true, seafile_name: 'MyShare' } as never,
@@ -114,6 +115,69 @@ describe('SeafileSave', () => {
     const calls = vi.mocked(api.getSeafileExport).mock.calls.length
     await act(async () => { await vi.advanceTimersByTimeAsync(6000) })
     expect(api.getSeafileExport).toHaveBeenCalledTimes(calls)
+  })
+
+  describe('waiting for the automatic copy', () => {
+    const autoSaving: SeafileConnection = { ...connected, auto_save: true }
+    const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      useStore.setState({ transcriptionId: 't1', transcriptionTitle: null })
+    })
+
+    it('polls while nothing is saved yet, then shows saving and saved', async () => {
+      vi.mocked(api.getSeafileConnection).mockResolvedValue(autoSaving)
+      vi.mocked(api.getSeafileExport)
+        .mockResolvedValueOnce(noExport) // on opening: the copy waits for the title
+        .mockResolvedValueOnce(noExport)
+        .mockResolvedValueOnce(saving)
+        .mockResolvedValue(saved)
+      render(<SeafileSave transcriptionId="t1" />)
+      await screen.findByRole('button', { name: 'Save to MyShare' })
+      await advance(2000)
+      expect(screen.queryByText('Saving to MyShare…')).not.toBeInTheDocument()
+      await advance(2000)
+      expect(screen.getByText('Saving to MyShare…')).toBeInTheDocument()
+      await advance(2000)
+      expect(screen.getByText(/Saved to MyShare/)).toBeInTheDocument()
+      const calls = vi.mocked(api.getSeafileExport).mock.calls.length
+      await advance(10_000)
+      expect(api.getSeafileExport).toHaveBeenCalledTimes(calls)
+    })
+
+    it('stops after three minutes', async () => {
+      vi.mocked(api.getSeafileConnection).mockResolvedValue(autoSaving)
+      vi.mocked(api.getSeafileExport).mockResolvedValue(noExport)
+      render(<SeafileSave transcriptionId="t1" />)
+      await screen.findByRole('button', { name: 'Save to MyShare' })
+      await advance(3 * 60_000)
+      const calls = vi.mocked(api.getSeafileExport).mock.calls.length
+      expect(calls).toBeGreaterThanOrEqual(85)
+      expect(calls).toBeLessThanOrEqual(91) // the first load and one request every 2 s
+      await advance(60_000)
+      expect(api.getSeafileExport).toHaveBeenCalledTimes(calls)
+    })
+
+    it('does not poll when the automatic copy is off', async () => {
+      vi.mocked(api.getSeafileConnection).mockResolvedValue(connected)
+      vi.mocked(api.getSeafileExport).mockResolvedValue(noExport)
+      render(<SeafileSave transcriptionId="t1" />)
+      await screen.findByRole('button', { name: 'Save to MyShare' })
+      await advance(10_000)
+      expect(api.getSeafileExport).toHaveBeenCalledTimes(1)
+    })
+
+    it('asks again as soon as the generated title arrives', async () => {
+      vi.mocked(api.getSeafileConnection).mockResolvedValue(autoSaving)
+      vi.mocked(api.getSeafileExport).mockResolvedValueOnce(noExport).mockResolvedValue(saving)
+      render(<SeafileSave transcriptionId="t1" />)
+      await screen.findByRole('button', { name: 'Save to MyShare' })
+      expect(api.getSeafileExport).toHaveBeenCalledTimes(1)
+      act(() => { useStore.getState().setTranscriptionTitle('Weekly meeting') })
+      await waitFor(() => expect(api.getSeafileExport).toHaveBeenCalledTimes(2))
+      expect(await screen.findByText('Saving to MyShare…')).toBeInTheDocument()
+    })
   })
 
   it('treats an already running save as saving, not as an error', async () => {

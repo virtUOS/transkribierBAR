@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test, transcribe } from './fixtures.ts'
+import { expect, test, uploadFile } from './fixtures.ts'
 import { FAKE_PORT } from './ports.ts'
 
 const fake = `http://127.0.0.1:${FAKE_PORT}`
@@ -16,16 +16,27 @@ async function connect(page: Page, token: string): Promise<void> {
 }
 
 test('connecting MyShare copies a finished transcription and the save button updates it', async ({ page, request, user, audioFile }) => {
+  // The title comes 8 s late, and the WebSocket checks every 5 s.
+  test.setTimeout(60_000)
   const token = `fake-rw-${user}`
   await connect(page, token)
   const section = page.locator('[data-help="seafile-settings"]')
   await expect(section.getByText(`Library of ${token}`)).toBeVisible()
 
-  await transcribe(page, audioFile)
+  // As with a real LLM, the title comes after the transcript is shown, and the automatic
+  // copy waits for it: the save line is there before the copy starts and must notice it.
+  await uploadFile(page, audioFile)
+  await page.locator('[data-help="upload-advanced-toggle"]').click()
+  await page.locator('[data-help="upload-advanced"] textarea').first().fill('fake:slow-title')
+  await page.locator('[data-help="transcribe-start"]').click()
+  await expect(page.locator('table tbody tr')).toHaveCount(4, { timeout: 20_000 })
+  const heading = page.locator('[data-help="detail-title"]')
+  await expect(heading).not.toContainText('Weekly project meeting')
+  await expect(page.locator('[data-help="seafile-save"]')).toBeVisible()
+
   await expect(page.getByText(/Saved to MyShare/)).toBeVisible({ timeout: 20_000 })
 
   // created_at is SQLite CURRENT_TIMESTAMP (UTC); the title is the generated one.
-  const heading = page.locator('[data-help="detail-title"]')
   await expect(heading).toContainText('Weekly project meeting', { timeout: 15_000 })
   // The heading adds the file name in brackets; the title itself has no characters safe_name changes.
   const title = (await heading.textContent())!.replace(/\[.*\]$/, '').trim()

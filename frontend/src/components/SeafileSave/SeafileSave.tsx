@@ -11,24 +11,43 @@ import { buildSeafileFiles } from '../../utils/seafileFiles'
 import type { TranscriptFormat } from '../../utils/transcriptFormats'
 
 const POLL_MS = 2000
+// How many times to ask for the automatic copy that has not started yet: 3 minutes.
+const AUTO_SAVE_POLLS = (3 * 60 * 1000) / POLL_MS
 const FORMATS: TranscriptFormat[] = ['txt', 'srt', 'vtt', 'json']
 
 export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
   const { t, i18n } = useTranslation()
   const name = useStore((s) => s.config?.seafile_name) ?? 'Seafile'
   const unsavedEdits = useStore((s) => s.unsavedEdits)
+  // The title the status WebSocket delivers after completion, for this transcription only.
+  const title = useStore((s) => (s.transcriptionId === transcriptionId ? s.transcriptionTitle : null))
   const [connection, setConnection] = useState<SeafileConnection | null>(null)
   const [exp, setExp] = useState<SeafileExport | null>(null)
+  // A save of this transcription has been seen, so there is no automatic copy left to wait for.
+  const [sawSave, setSawSave] = useState(false)
   const [requestError, setRequestError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const currentId = useRef(transcriptionId)
+  const lastTitle = useRef({ id: transcriptionId, title })
+
+  const adopt = useCallback((e: SeafileExport) => {
+    setExp(e)
+    if (e.status !== 'none') setSawSave(true)
+  }, [])
+
+  const refresh = useCallback(() => {
+    api.getSeafileExport(transcriptionId)
+      .then((e) => { if (currentId.current === transcriptionId) adopt(e) })
+      .catch(() => {})
+  }, [transcriptionId, adopt])
 
   useEffect(() => {
     currentId.current = transcriptionId
     // eslint-disable-next-line react-hooks/set-state-in-effect -- start over for the newly opened transcription
     setConnection(null)
     setExp(null)
+    setSawSave(false)
     setRequestError(null)
     setLoadError(null)
     setBusy(false)
@@ -36,25 +55,42 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
       .then(([c, e]) => {
         if (currentId.current !== transcriptionId) return
         setConnection(c)
-        setExp(e)
+        adopt(e)
       })
       .catch((err) => {
         if (currentId.current !== transcriptionId) return
         setLoadError(err instanceof ApiError ? (err.code ?? 'seafile_failed') : 'seafile_failed')
       })
     return () => { currentId.current = '' }
-  }, [transcriptionId])
+  }, [transcriptionId, adopt])
 
   const saving = exp?.status === 'saving'
   useEffect(() => {
     if (!saving) return
+    const timer = setInterval(refresh, POLL_MS)
+    return () => clearInterval(timer)
+  }, [saving, refresh])
+
+  // The automatic copy starts only once the title is generated, usually after this line
+  // has loaded and found nothing saved: ask again until a save shows up, for a while.
+  const awaitingAutoSave = !!connection?.connected && !connection.error_code && connection.auto_save
+    && exp?.status === 'none' && !sawSave
+  useEffect(() => {
+    if (!awaitingAutoSave) return
+    let polls = 0
     const timer = setInterval(() => {
-      api.getSeafileExport(transcriptionId)
-        .then((e) => { if (currentId.current === transcriptionId) setExp(e) })
-        .catch(() => {})
+      if (++polls >= AUTO_SAVE_POLLS) clearInterval(timer)
+      refresh()
     }, POLL_MS)
     return () => clearInterval(timer)
-  }, [saving, transcriptionId])
+  }, [awaitingAutoSave, refresh])
+
+  // The title starts the automatic copy: ask at once instead of at the next poll.
+  useEffect(() => {
+    const previous = lastTitle.current
+    lastTitle.current = { id: transcriptionId, title }
+    if (previous.id === transcriptionId && previous.title !== title && title && awaitingAutoSave) refresh()
+  }, [transcriptionId, title, awaitingAutoSave, refresh])
 
   const openSettings = () => {
     const state = useStore.getState()
@@ -87,18 +123,18 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
         analyses,
       })
       const result = await api.saveToSeafile(id, files)
-      if (currentId.current === id) setExp(result)
+      if (currentId.current === id) adopt(result)
     } catch (err) {
       if (currentId.current !== id) return
       if (err instanceof ApiError && err.code === 'seafile_save_in_progress') {
-        setExp({ status: 'saving', saved_at: null, error_code: null, folder_url: null })
+        adopt({ status: 'saving', saved_at: null, error_code: null, folder_url: null })
       } else {
         setRequestError(err instanceof ApiError ? (err.code ?? 'seafile_failed') : 'seafile_failed')
       }
     } finally {
       if (currentId.current === id) setBusy(false)
     }
-  }, [connection, transcriptionId, t])
+  }, [connection, transcriptionId, t, adopt])
 
   if (!connection) {
     return loadError ? <span className="text-xs text-red-400">{seafileErrorMessage(loadError, t, name)}</span> : null

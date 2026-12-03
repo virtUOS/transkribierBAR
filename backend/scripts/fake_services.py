@@ -12,10 +12,14 @@ library per token: a token starting with "fake-rw-" gets read-write, "fake-ro-" 
 any other token is refused with 401. GET /_fake/seafile/{token} shows what a library holds.
 
 An initial prompt containing "fake:fail" makes the ASR job fail, so the failure
-path can be exercised from the UI. GET /_fake/requests lists what was received.
+path can be exercised from the UI. One containing "fake:slow-title" puts that marker
+into the transcript, and the title request for it is answered only after
+SLOW_TITLE_SECONDS, as a slow LLM would, so the transcript shows before its title.
+GET /_fake/requests lists what was received.
 """
 
 import argparse
+import asyncio
 import json
 import re
 import uuid
@@ -36,7 +40,11 @@ UTTERANCES = [
 ]
 
 
-def _transcript(job_id: str, diarize: bool, language: str | None) -> dict:
+SLOW_TITLE = "fake:slow-title"
+SLOW_TITLE_SECONDS = 8
+
+
+def _transcript(job_id: str, diarize: bool, language: str | None, slow_title: bool = False) -> dict:
     utterances = [
         {
             "start": start,
@@ -46,6 +54,8 @@ def _transcript(job_id: str, diarize: bool, language: str | None) -> dict:
         }
         for i, (start, end, text) in enumerate(UTTERANCES)
     ]
+    if slow_title:
+        utterances[-1]["text"] += f" ({SLOW_TITLE})"
     return {
         "id": job_id,
         "status": "completed",
@@ -79,7 +89,8 @@ async def submit(
     if initial_prompt and "fake:fail" in initial_prompt:
         transcripts[job_id] = {"id": job_id, "status": "error", "error": "Fake ASR failure"}
     else:
-        transcripts[job_id] = _transcript(job_id, speaker_labels == "true", language_code)
+        slow_title = bool(initial_prompt and SLOW_TITLE in initial_prompt)
+        transcripts[job_id] = _transcript(job_id, speaker_labels == "true", language_code, slow_title)
     return {"id": job_id, "status": "queued"}
 
 
@@ -156,6 +167,8 @@ async def chat_completions(request: Request):
     system = next((m["content"] for m in messages if m["role"] == "system"), "")
     user = next((m["content"] for m in messages if m["role"] == "user"), "")
     requests_log.append({"api": "llm", "method": "POST", "system": system[:80]})
+    if system.startswith("Generate a short descriptive title") and SLOW_TITLE in user:
+        await asyncio.sleep(SLOW_TITLE_SECONDS)
     content = _chat_reply(system, user)
     return {
         "id": f"chatcmpl-{uuid.uuid4().hex}",
