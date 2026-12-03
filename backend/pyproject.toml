@@ -4,7 +4,10 @@
 # why the line length is set now.
 [tool.ruff]
 line-length = 120
-target-version = "py315"
+# The image runs backend/.python-version (3.15); py312 keeps the code valid for local venvs
+# on 3.12 or later, so the formatter and pyupgrade write no 3.14-only syntax (such as
+# `except A, B:` without parentheses).
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["F", "S", "ASYNC"]
