@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test, transcribe, uploadFile } from './fixtures.ts'
+import { expect, test, transcribe } from './fixtures.ts'
 import { FAKE_PORT } from './ports.ts'
 
 const fake = `http://127.0.0.1:${FAKE_PORT}`
@@ -8,25 +8,15 @@ type Library = { dirs: string[]; files: Record<string, number> }
 
 async function connect(page: Page, token: string): Promise<void> {
   await page.goto('/')
-  // The section clears the token field when the current connection arrives, so wait for it.
-  const loaded = page.waitForResponse((r) => r.url().endsWith('/api/seafile/connection') && r.request().method() === 'GET')
   await page.locator('[data-help="nav-settings"]').click()
-  await loaded
   const section = page.locator('[data-help="seafile-settings"]')
+  // The form starts with the defaults (TXT and SRT, the recording, automatic copy): touch only the token.
   await section.getByLabel('Library API token').fill(token)
-  // The form starts with TXT only and no automatic copy; ask for what the test covers.
-  await section.getByLabel('SRT').check()
-  await section.getByLabel('Include the recording').check()
-  await section.getByLabel('Save automatically when a transcription finishes').check()
   await section.getByRole('button', { name: 'Connect', exact: true }).click()
 }
 
 test('connecting MyShare copies a finished transcription and the save button updates it', async ({ page, request, user, audioFile }) => {
   const token = `fake-rw-${user}`
-  // Workaround: PUT /api/seafile/connection fails with a foreign-key error (500) for a user who has
-  // not uploaded anything yet, because only uploads (and token creation) insert the users row. An
-  // upload first creates the row; the file is not transcribed. Remove this once that is fixed.
-  await uploadFile(page, audioFile)
   await connect(page, token)
   const section = page.locator('[data-help="seafile-settings"]')
   await expect(section.getByText(`Library of ${token}`)).toBeVisible()
