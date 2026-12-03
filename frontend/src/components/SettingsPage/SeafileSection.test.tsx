@@ -62,10 +62,29 @@ describe('SeafileSection', () => {
   it.each([
     ['an API error without a code', new ApiError(500, 'Internal Server Error')],
     ['a network error', new TypeError('network')],
-  ])('shows the generic failure when the connection cannot be loaded: %s', async (_, error) => {
+    ['an API error with a code that is not a Seafile one', new ApiError(500, 'x', 'internal')],
+  ])('says the connection could not be loaded: %s', async (_, error) => {
     vi.mocked(api.getSeafileConnection).mockRejectedValue(error)
     render(<SeafileSection />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Saving to MyShare failed.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The MyShare connection could not be loaded.')
+  })
+
+  it('says in German that the connection could not be loaded', async () => {
+    await i18n.changeLanguage('de')
+    vi.mocked(api.getSeafileConnection).mockRejectedValue(new TypeError('network'))
+    render(<SeafileSection />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die Verbindung zu MyShare konnte nicht geladen werden.')
+  })
+
+  it('drops the load failure once connecting works', async () => {
+    vi.mocked(api.getSeafileConnection).mockRejectedValue(new TypeError('network'))
+    vi.mocked(api.saveSeafileConnection).mockResolvedValue(connected)
+    render(<SeafileSection />)
+    await screen.findByRole('alert')
+    fireEvent.change(screen.getByLabelText('Library API token'), { target: { value: 'secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    expect(await screen.findByText('My Library')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows the reason when loading the connection fails with a code', async () => {

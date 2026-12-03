@@ -90,7 +90,8 @@
       "saveChanges": "Save changes",
       "disconnect": "Disconnect",
       "disconnectConfirm": "Disconnect from {{name}}? Files already saved there stay.",
-      "openFolder": "Open {{folder}}"
+      "openFolder": "Open {{folder}}",
+      "loadFailed": "The {{name}} connection could not be loaded."
     }
   },
   "transcription": {
@@ -623,7 +624,8 @@
       "saving": "Saving to {{name}}…",
       "saved": "Saved to {{name}} · {{date}}",
       "openFolder": "Open folder",
-      "saveEditsFirst": "Save your edits first."
+      "saveEditsFirst": "Save your edits first.",
+      "loadFailed": "The {{name}} status could not be loaded."
     }
   }
 }

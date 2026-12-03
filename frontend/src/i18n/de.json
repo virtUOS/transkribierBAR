@@ -90,7 +90,8 @@
       "saveChanges": "Änderungen speichern",
       "disconnect": "Trennen",
       "disconnectConfirm": "Verbindung zu {{name}} trennen? Dort bereits gespeicherte Dateien bleiben erhalten.",
-      "openFolder": "{{folder}} öffnen"
+      "openFolder": "{{folder}} öffnen",
+      "loadFailed": "Die Verbindung zu {{name}} konnte nicht geladen werden."
     }
   },
   "transcription": {
@@ -623,7 +624,8 @@
       "saving": "Speichern in {{name}} …",
       "saved": "In {{name}} gespeichert · {{date}}",
       "openFolder": "Ordner öffnen",
-      "saveEditsFirst": "Speichern Sie zuerst Ihre Änderungen."
+      "saveEditsFirst": "Speichern Sie zuerst Ihre Änderungen.",
+      "loadFailed": "Der Status in {{name}} konnte nicht geladen werden."
     }
   }
 }

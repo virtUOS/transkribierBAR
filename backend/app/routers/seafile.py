@@ -98,8 +98,8 @@ async def put_seafile_connection(body: SeafileConnectionRequest, user: UserInfo 
     options = {"formats": body.formats, "include_audio": body.include_audio, "auto_save": body.auto_save}
     token = body.token.strip() if body.token else None
     if token is not None and not _TOKEN.fullmatch(token):
-        # Never pydantic's 422, whose body repeats the input.
-        return _coded(422, _MESSAGES["unauthorized"], "seafile_unauthorized")
+        # Never pydantic's 422, whose body repeats the input. Seafile never saw this token.
+        return _coded(422, "The library token contains characters a Seafile token cannot have.", "seafile_unauthorized")
     try:
         async with get_db() as db:
             if token:

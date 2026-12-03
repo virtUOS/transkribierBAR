@@ -6,7 +6,7 @@ import { useStore } from '../../store'
 import { resultToMarkdown } from '../../utils/analysisFormat'
 import { formatDateTime } from '../../utils/format'
 import { leaveMessages } from '../../utils/leaveMessages'
-import { seafileErrorMessage } from '../../utils/seafileError'
+import { isSeafileErrorCode, seafileErrorMessage } from '../../utils/seafileError'
 import { buildSeafileFiles } from '../../utils/seafileFiles'
 import type { TranscriptFormat } from '../../utils/transcriptFormats'
 
@@ -26,7 +26,8 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
   // A save of this transcription has been seen, so there is no automatic copy left to wait for.
   const [sawSave, setSawSave] = useState(false)
   const [requestError, setRequestError] = useState<string | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  // A failed first load: the Seafile reason if it has one, else code null (nothing was being saved).
+  const [loadError, setLoadError] = useState<{ code: string | null } | null>(null)
   const [busy, setBusy] = useState(false)
   const currentId = useRef(transcriptionId)
   const lastTitle = useRef({ id: transcriptionId, title })
@@ -59,7 +60,7 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
       })
       .catch((err) => {
         if (currentId.current !== transcriptionId) return
-        setLoadError(err instanceof ApiError ? (err.code ?? 'seafile_failed') : 'seafile_failed')
+        setLoadError({ code: err instanceof ApiError && isSeafileErrorCode(err.code) ? err.code : null })
       })
     return () => { currentId.current = '' }
   }, [transcriptionId, adopt])
@@ -137,7 +138,12 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
   }, [connection, transcriptionId, t, adopt])
 
   if (!connection) {
-    return loadError ? <span className="text-xs text-red-400">{seafileErrorMessage(loadError, t, name)}</span> : null
+    if (!loadError) return null
+    return (
+      <span className="text-xs text-red-400">
+        {loadError.code ? seafileErrorMessage(loadError.code, t, name) : t('seafile.save.loadFailed', { name })}
+      </span>
+    )
   }
 
   const linkClass = 'text-blue-400 hover:underline'

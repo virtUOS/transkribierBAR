@@ -198,12 +198,30 @@ describe('SeafileSave', () => {
     expect(screen.getByRole('button', { name: 'Save to MyShare' })).toBeEnabled()
   })
 
-  it('shows a failure line instead of nothing when the status cannot be loaded', async () => {
+  it.each([
+    ['an API error without a code', new ApiError(500, 'Internal Server Error')],
+    ['a network error', new TypeError('network')],
+  ])('says the status could not be loaded instead of showing nothing: %s', async (_, error) => {
     vi.mocked(api.getSeafileConnection).mockResolvedValue(connected)
-    vi.mocked(api.getSeafileExport).mockRejectedValue(new ApiError(500, 'Internal Server Error'))
+    vi.mocked(api.getSeafileExport).mockRejectedValue(error)
     render(<SeafileSave transcriptionId="t1" />)
-    expect(await screen.findByText('Saving to MyShare failed.')).toBeInTheDocument()
+    expect(await screen.findByText('The MyShare status could not be loaded.')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('shows the reason when loading the status fails with a Seafile code', async () => {
+    vi.mocked(api.getSeafileConnection).mockRejectedValue(new ApiError(502, 'x', 'seafile_unreachable'))
+    vi.mocked(api.getSeafileExport).mockResolvedValue(noExport)
+    render(<SeafileSave transcriptionId="t1" />)
+    expect(await screen.findByText('MyShare could not be reached.')).toBeInTheDocument()
+  })
+
+  it('says in German that the status could not be loaded', async () => {
+    await i18n.changeLanguage('de')
+    vi.mocked(api.getSeafileConnection).mockResolvedValue(connected)
+    vi.mocked(api.getSeafileExport).mockRejectedValue(new TypeError('network'))
+    render(<SeafileSave transcriptionId="t1" />)
+    expect(await screen.findByText('Der Status in MyShare konnte nicht geladen werden.')).toBeInTheDocument()
   })
 
   it('shows the generic reason when the save request itself fails', async () => {

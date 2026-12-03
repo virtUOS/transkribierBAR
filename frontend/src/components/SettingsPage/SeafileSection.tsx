@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import type { SeafileConnection, SeafileConnectionRequest } from '../../api/types'
 import { useStore } from '../../store'
-import { seafileErrorMessage } from '../../utils/seafileError'
+import { isSeafileErrorCode, seafileErrorMessage } from '../../utils/seafileError'
 
 type Format = SeafileConnectionRequest['formats'][number]
 const FORMATS: Format[] = ['txt', 'srt', 'vtt', 'json']
@@ -29,6 +29,8 @@ export function SeafileSection() {
   const [busy, setBusy] = useState(false)
   // Raw code, translated at render time so it follows a language switch.
   const [errorCode, setErrorCode] = useState<string | null>(null)
+  // Loading the connection failed without a Seafile reason: nothing was being saved.
+  const [loadFailed, setLoadFailed] = useState(false)
 
   function adopt(c: SeafileConnection) {
     setConnection(c)
@@ -46,7 +48,11 @@ export function SeafileSection() {
     api.getSeafileConnection().then(
       (c) => { if (current) adopt(c) },
       // Not a silent empty form, which would read as "not connected".
-      (e) => { if (current) setErrorCode(e instanceof ApiError ? (e.code ?? 'seafile_failed') : 'seafile_failed') },
+      (e) => {
+        if (!current) return
+        if (e instanceof ApiError && isSeafileErrorCode(e.code)) setErrorCode(e.code)
+        else setLoadFailed(true)
+      },
     )
     return () => { current = false }
   }, [enabled])
@@ -67,6 +73,7 @@ export function SeafileSection() {
   async function submit() {
     setBusy(true)
     setErrorCode(null)
+    setLoadFailed(false)
     const req: SeafileConnectionRequest = {
       folder: folder.trim(), formats, include_audio: includeAudio, auto_save: autoSave,
     }
@@ -85,6 +92,7 @@ export function SeafileSection() {
     if (!window.confirm(t('settings.seafile.disconnectConfirm', { name }))) return
     setBusy(true)
     setErrorCode(null)
+    setLoadFailed(false)
     try {
       await api.deleteSeafileConnection()
       setConnection(null)
@@ -101,14 +109,15 @@ export function SeafileSection() {
   }
 
   const shownError = errorCode ?? connection?.error_code ?? null
+  const alert = shownError
+    ? seafileErrorMessage(shownError, t, name)
+    : loadFailed ? t('settings.seafile.loadFailed', { name }) : null
 
   return (
     <div data-help="seafile-settings" className="space-y-4">
       <h2 className="text-lg font-semibold text-white">{t('settings.seafile.title', { name })}</h2>
 
-      {shownError && (
-        <p role="alert" className="text-sm text-red-400">{seafileErrorMessage(shownError, t, name)}</p>
-      )}
+      {alert && <p role="alert" className="text-sm text-red-400">{alert}</p>}
 
       {connected ? (
         <div className="bg-gray-800 border border-gray-700 rounded-lg p-4 text-sm space-y-1">

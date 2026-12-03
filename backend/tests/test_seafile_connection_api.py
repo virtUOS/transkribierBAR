@@ -120,6 +120,8 @@ async def test_token_with_a_stray_character_is_refused_without_calling_seafile(t
         assert not m.calls
     assert r.status_code == 422
     assert r.json()["code"] == "seafile_unauthorized"
+    # Only the local check refused it: the detail must not say Seafile did.
+    assert r.json()["detail"] == "The library token contains characters a Seafile token cannot have."
     assert "secret" not in r.text
     assert "secret" not in caplog.text
     assert library.call_count == 0
