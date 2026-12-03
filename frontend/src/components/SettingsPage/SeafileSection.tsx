@@ -45,7 +45,8 @@ export function SeafileSection() {
     let current = true
     api.getSeafileConnection().then(
       (c) => { if (current) adopt(c) },
-      (e) => { if (current) setErrorCode(e instanceof ApiError ? (e.code ?? null) : null) },
+      // Not a silent empty form, which would read as "not connected".
+      (e) => { if (current) setErrorCode(e instanceof ApiError ? (e.code ?? 'seafile_failed') : 'seafile_failed') },
     )
     return () => { current = false }
   }, [enabled])

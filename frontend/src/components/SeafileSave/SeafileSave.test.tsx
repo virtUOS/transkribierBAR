@@ -134,6 +134,14 @@ describe('SeafileSave', () => {
     expect(screen.getByRole('button', { name: 'Save to MyShare' })).toBeEnabled()
   })
 
+  it('shows a failure line instead of nothing when the status cannot be loaded', async () => {
+    vi.mocked(api.getSeafileConnection).mockResolvedValue(connected)
+    vi.mocked(api.getSeafileExport).mockRejectedValue(new ApiError(500, 'Internal Server Error'))
+    render(<SeafileSave transcriptionId="t1" />)
+    expect(await screen.findByText('Saving to MyShare failed.')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
   it('shows the generic reason when the save request itself fails', async () => {
     vi.mocked(api.getSeafileConnection).mockResolvedValue(connected)
     vi.mocked(api.getSeafileExport).mockResolvedValue(noExport)

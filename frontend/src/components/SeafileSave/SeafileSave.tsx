@@ -20,6 +20,7 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
   const [connection, setConnection] = useState<SeafileConnection | null>(null)
   const [exp, setExp] = useState<SeafileExport | null>(null)
   const [requestError, setRequestError] = useState<string | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const currentId = useRef(transcriptionId)
 
@@ -29,6 +30,7 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
     setConnection(null)
     setExp(null)
     setRequestError(null)
+    setLoadError(null)
     setBusy(false)
     Promise.all([api.getSeafileConnection(), api.getSeafileExport(transcriptionId)])
       .then(([c, e]) => {
@@ -36,7 +38,10 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
         setConnection(c)
         setExp(e)
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (currentId.current !== transcriptionId) return
+        setLoadError(err instanceof ApiError ? (err.code ?? 'seafile_failed') : 'seafile_failed')
+      })
     return () => { currentId.current = '' }
   }, [transcriptionId])
 
@@ -95,7 +100,9 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
     }
   }, [connection, transcriptionId, t])
 
-  if (!connection) return null
+  if (!connection) {
+    return loadError ? <span className="text-xs text-red-400">{seafileErrorMessage(loadError, t, name)}</span> : null
+  }
 
   const linkClass = 'text-blue-400 hover:underline'
   const buttonClass = 'flex items-center gap-1 text-gray-400 hover:text-blue-400 transition-colors disabled:opacity-50 disabled:hover:text-gray-400'

@@ -59,6 +59,21 @@ describe('SeafileSection', () => {
     }))
   })
 
+  it.each([
+    ['an API error without a code', new ApiError(500, 'Internal Server Error')],
+    ['a network error', new TypeError('network')],
+  ])('shows the generic failure when the connection cannot be loaded: %s', async (_, error) => {
+    vi.mocked(api.getSeafileConnection).mockRejectedValue(error)
+    render(<SeafileSection />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Saving to MyShare failed.')
+  })
+
+  it('shows the reason when loading the connection fails with a code', async () => {
+    vi.mocked(api.getSeafileConnection).mockRejectedValue(new ApiError(502, 'x', 'seafile_unreachable'))
+    render(<SeafileSection />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('MyShare could not be reached.')
+  })
+
   it('keeps a token typed before the connection arrives', async () => {
     let resolve!: (c: SeafileConnection) => void
     vi.mocked(api.getSeafileConnection).mockReturnValue(new Promise((r) => { resolve = r }))
