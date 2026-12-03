@@ -2,6 +2,7 @@ import asyncio
 import json
 import os
 import tempfile
+import anyio
 from app.config import settings
 
 
@@ -21,15 +22,14 @@ async def _write_without_metadata(input_path: str, output_path: str, codec_args:
 
     if process.returncode != 0:
         # ffmpeg may have left a partial output behind
-        if os.path.exists(output_path):
-            os.unlink(output_path)
+        await anyio.Path(output_path).unlink(missing_ok=True)
         return stderr.decode()[-500:] if stderr else "Unknown error"
     return None
 
 
 async def convert_to_mp3(input_path: str) -> str:
-    input_path = os.path.abspath(input_path)
-    if not os.path.exists(input_path):
+    input_path = os.path.abspath(input_path)  # noqa: ASYNC240  # path text and the working directory; no file is read
+    if not await anyio.Path(input_path).exists():
         raise FileNotFoundError(f"Input file does not exist: {input_path}")
 
     # Always write a new file: the ASR host must not receive the upload's tags,
@@ -93,8 +93,7 @@ async def ensure_clean_asr_copy(file_path: str, mp3_path: str) -> str:
             raise RuntimeError(f"Metadata removal failed: {error_msg}")
         os.replace(tmp_path, mp3_path)
     finally:
-        if os.path.exists(tmp_path):
-            os.unlink(tmp_path)
+        await anyio.Path(tmp_path).unlink(missing_ok=True)
     return mp3_path
 
 

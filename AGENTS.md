@@ -122,7 +122,7 @@ current numbers. Raise them when coverage grows; never lower them to get a chang
 ## Code Style
 
 - Frontend: ESLint 10 + TypeScript ESLint, no semicolons enforced by formatter
-- Backend: Ruff with `F` and `S` (config in `backend/pyproject.toml`, line length 120; `ASYNC` and the style rules are planned, #290). A deliberate finding gets `# noqa: <code>` with a one-line reason on that line, never a bare `# noqa`; the tests' per-file ignores in `pyproject.toml` are the only config-level ones, and a new one needs a reason in a comment there. Standard Python conventions, async/await throughout
+- Backend: Ruff with `F`, `S` and `ASYNC` (config in `backend/pyproject.toml`, line length 120; the style rules are planned, #290). A deliberate finding gets `# noqa: <code>` with a one-line reason on that line, never a bare `# noqa`; the per-file ignores in `pyproject.toml` (tests, `scripts/seed_help_demo.py`) are the only config-level ones, and a new one needs a reason in a comment there. In async code, files go through `anyio` (`anyio.open_file`, `anyio.Path(...).exists()` / `.unlink(missing_ok=True)`) and longer file-system work through `asyncio.to_thread`. Standard Python conventions, async/await throughout
 - Commit messages: conventional commits (`feat:`, `fix:`, `refactor:`, etc.)
 - Never add "Co-Authored-By" lines to commit messages
 

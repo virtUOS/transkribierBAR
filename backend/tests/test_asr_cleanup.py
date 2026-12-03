@@ -213,3 +213,39 @@ async def test_run_failure_of_a_live_row_still_counts_and_logs(caplog):
     assert any("failed" in c.args for c in inc_mock.call_args_list)
     assert [r for r in caplog.records if r.levelname == "ERROR"]
     backend.cleanup.assert_awaited_once_with("asr-job-123")
+
+
+@pytest.mark.asyncio
+async def test_expiry_deletes_the_files_of_expired_rows_from_disk(tmp_path):
+    """The upload and its ASR copy go with an expired row; a file already gone is skipped."""
+    def media(name):
+        path = tmp_path / name
+        path.write_bytes(b"x")
+        return str(path)
+
+    old_upload, old_copy = media("old.wav"), media("old.mp3")
+    new_upload, new_copy = media("new.wav"), media("new.mp3")
+    async with get_db() as db:
+        await db.execute("INSERT INTO users (id, email) VALUES ('dev-user', 'dev@localhost')")
+        for file_id, upload, copy, expires_at in [
+            ("f-old", old_upload, old_copy, "2000-01-01 00:00:00"),
+            ("f-gone", str(tmp_path / "gone.wav"), None, "2000-01-01 00:00:00"),
+            ("f-new", new_upload, new_copy, "2999-01-01 00:00:00"),
+        ]:
+            await db.execute(
+                "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, expires_at) "
+                "VALUES (?, 'dev-user', 'a.wav', ?, ?, 'wav', 1, ?)",
+                (file_id, upload, copy, expires_at),
+            )
+        await db.commit()
+
+    with patch("app.main.get_asr_backend", return_value=AsyncMock()), \
+         patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)), \
+         patch("app.main.asyncio.sleep", AsyncMock(side_effect=[None, asyncio.CancelledError()])):
+        with pytest.raises(asyncio.CancelledError):
+            await cleanup_old_files()
+
+    assert sorted(p.name for p in tmp_path.iterdir() if p.suffix in (".wav", ".mp3")) == ["new.mp3", "new.wav"]
+    async with get_db() as db:
+        cursor = await db.execute("SELECT id FROM files")
+        assert [row["id"] for row in await cursor.fetchall()] == ["f-new"]

@@ -107,7 +107,7 @@ def test_startup_does_not_wait_for_remote_cleanup(tmp_path, monkeypatch):
 
     async def blocked_cleanup(job_id):
         started.set()
-        while not release.is_set():
+        while not release.is_set():  # noqa: ASYNC110  # set from the test's thread, which an asyncio.Event cannot be
             await asyncio.sleep(0.01)
 
     backend = MagicMock()

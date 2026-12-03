@@ -148,7 +148,7 @@ class WhisperXBackend(ASRBackend):
             headers["X-Request-ID"] = ts.request_id
 
         async with httpx.AsyncClient(timeout=self._timeout_for(ts)) as client:
-            with open(file_path, "rb") as f:
+            with open(file_path, "rb") as f:  # noqa: ASYNC230  # httpx reads a multipart file with blocking read()s anyway
                 response = await client.post(
                     f"{self.base_url}/v1/audio/transcriptions",
                     files={"file": (os.path.basename(file_path), f, "audio/mpeg")},

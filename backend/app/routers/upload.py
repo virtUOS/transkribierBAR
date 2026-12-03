@@ -1,6 +1,7 @@
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
+import anyio
 from fastapi import APIRouter, Depends, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from app.config import settings
@@ -34,10 +35,11 @@ async def upload_file(
 
     os.makedirs(settings.TEMP_PATH, exist_ok=True)
 
-    # Stream file to disk in chunks, reject early if too large
+    # Stream file to disk in chunks, reject early if too large. The writes run in a
+    # worker thread: up to 1 GB of them would otherwise hold up every other request.
     total_size = 0
     try:
-        with open(file_path, "wb") as f:
+        async with await anyio.open_file(file_path, "wb") as f:
             while True:
                 chunk = await file.read(1024 * 1024)  # 1MB chunks
                 if not chunk:
@@ -47,11 +49,10 @@ async def upload_file(
                     inc(file_uploads_total, ext.lstrip("."), "rejected")
                     inc(errors_total, "file_too_large", "upload")
                     raise HTTPException(status_code=413, detail="File too large (max 1GB)")
-                f.write(chunk)
+                await f.write(chunk)
     except HTTPException:
         # Clean up partial file on rejection
-        if os.path.exists(file_path):
-            os.remove(file_path)
+        await anyio.Path(file_path).unlink(missing_ok=True)
         raise
     file_size = total_size
 
@@ -60,8 +61,7 @@ async def upload_file(
         mp3_path = await convert_to_mp3(file_path)
     except Exception:
         # No DB row exists yet, so nothing else would ever delete the upload
-        if os.path.exists(file_path):
-            os.remove(file_path)
+        await anyio.Path(file_path).unlink(missing_ok=True)
         inc(file_uploads_total, ext.lstrip("."), "rejected")
         inc(errors_total, "conversion_failed", "upload")
         raise HTTPException(status_code=422, detail="Could not read the audio in this file.")
@@ -111,7 +111,7 @@ async def get_media(
         row = await fetch_file_owned_or_404(db, file_id, user.id)
 
     file_path = row["file_path"]
-    if not os.path.exists(file_path):
+    if not await anyio.Path(file_path).exists():
         raise HTTPException(status_code=404, detail="File not found on disk")
 
     media_types = {"mp3": "audio/mpeg", "wav": "audio/wav", "mp4": "video/mp4", "webm": "video/webm", "m4a": "audio/mp4", "mov": "video/quicktime", "aac": "audio/aac", "opus": "audio/ogg", "ogg": "audio/ogg"}
@@ -130,7 +130,7 @@ async def get_media_fallback(
         raise HTTPException(status_code=404, detail="No fallback available")
 
     mp3_path = row["mp3_path"]
-    if not os.path.exists(mp3_path):
+    if not await anyio.Path(mp3_path).exists():
         raise HTTPException(status_code=404, detail="Fallback file not found on disk")
 
     return FileResponse(mp3_path, media_type="audio/mpeg")
