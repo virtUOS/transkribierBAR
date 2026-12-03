@@ -132,6 +132,9 @@ _starting: set[str] = set()
 # Makes start_save's check and start one step across its awaited row write.
 _start_lock = asyncio.Lock()
 _save_slots = asyncio.Semaphore(2)
+# One save at a time lists and creates folders: two that both found a folder missing
+# would both mkdir it, and Seahub would name the second "name (1)".
+_folder_lock = asyncio.Lock()
 
 
 async def start_save(
@@ -306,7 +309,8 @@ async def _claim_folder(db, transcription_id: str, name: str) -> str:
 
 async def _send(job: _Job) -> None:
     async with SeafileClient(settings.SEAFILE_URL, job.token) as client:
-        await client.ensure_folder(job.folder)
+        async with _folder_lock:
+            await client.ensure_folder(job.folder)
         for f in job.files:
             await client.upload_bytes(job.folder, f.name, f.content.encode())
         if job.recording_path and await anyio.Path(job.recording_path).exists():

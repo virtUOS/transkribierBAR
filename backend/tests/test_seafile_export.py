@@ -57,6 +57,14 @@ def seafile_on(monkeypatch):
     monkeypatch.setattr(seafile_store.settings, "SEAFILE_TOKEN_KEY", Fernet.generate_key().decode())
 
 
+@pytest.fixture(autouse=True)
+def fresh_locks(monkeypatch):
+    """A module-level asyncio lock binds to the first loop that waits on it; every test has its own loop."""
+    monkeypatch.setattr(seafile_export, "_start_lock", asyncio.Lock())
+    monkeypatch.setattr(seafile_export, "_save_slots", asyncio.Semaphore(2))
+    monkeypatch.setattr(seafile_export, "_folder_lock", asyncio.Lock())
+
+
 @pytest_asyncio.fixture(autouse=True)
 async def users():
     async with get_db() as db:
@@ -180,14 +188,17 @@ class FakeSeafile:
         }
 
     async def _list(self, request):
-        if self.gate is not None:
-            await self.gate.wait()
         assert request.headers["authorization"] == f"Token {TOKEN}"
         path = request.url.params["path"]
         if path not in self.dirs:
-            return httpx.Response(404, json={"error_msg": "Folder not found."})
-        names = sorted(self._children(path))
-        return httpx.Response(200, json={"user_perm": "rw", "dirent_list": [{"name": n} for n in names]})
+            response = httpx.Response(404, json={"error_msg": "Folder not found."})
+        else:
+            names = sorted(self._children(path))
+            response = httpx.Response(200, json={"user_perm": "rw", "dirent_list": [{"name": n} for n in names]})
+        # The listing shows the library when the request came; the gate only holds back the answer.
+        if self.gate is not None:
+            await self.gate.wait()
+        return response
 
     async def _mkdir(self, request):
         path = request.url.params["path"]
@@ -693,6 +704,28 @@ async def test_folder_names_are_unique_per_user_in_the_database():
                 "INSERT INTO seafile_exports (transcription_id, user_id, folder, status, trigger) "
                 "VALUES ('t-b', 'alice', '/x', 'saved', 'auto')"
             )
+
+
+@pytest.mark.asyncio
+async def test_concurrent_saves_create_a_missing_folder_once():
+    """Two saves that both find the base folder missing must not both mkdir it: Seahub would add "(1)"."""
+    await _seed("t-a", title="A")
+    await _seed("t-b", title="B")
+    await _connect(include_audio=False)
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        fake.dirs = {"/"}  # the user deleted the base folder in Seafile
+        fake.gate = asyncio.Event()
+        for txn_id in ("t-a", "t-b"):
+            assert await seafile_export.start_save(txn_id, "alice", "manual", [TextFile("talk.txt", txn_id)])
+        await asyncio.sleep(0.1)  # both saves are at their first listing now, or waiting to list
+        fake.gate.set()
+        await _drain()
+    assert fake.dirs == {"/", "/transkribierBAR", "/transkribierBAR/2026-12-03 A", "/transkribierBAR/2026-12-03 B"}
+    assert fake.files == {
+        "/transkribierBAR/2026-12-03 A/talk.txt": b"t-a",
+        "/transkribierBAR/2026-12-03 B/talk.txt": b"t-b",
+    }
 
 
 @pytest.mark.asyncio
