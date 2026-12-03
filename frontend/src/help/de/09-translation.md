@@ -15,7 +15,7 @@ Klicken Sie im Reiter **Untertitel** über der Tabelle auf **Übersetzen**. Die 
 ![Der Dialog „Übersetzen nach“; nummerierte Markierungen heben die Bedienelemente hervor](shots/translate.png)
 
 1. **Übersetzungssprache** wählt die Sprache, in die übersetzt wird.
-2. **Quelle** erscheint, wenn es eine Verfeinerung gibt (siehe „Quelle: Original oder Verfeinert“).
+2. **Quelle** erscheint, wenn es eine Verfeinerung gibt. Voreingestellt ist dann **Verfeinert** (siehe „Quelle: Original oder Verfeinert“).
 3. **Übersetzen** startet die Übersetzung. **Abbrechen** schließt den Dialog.
 
 Während der Übersetzung steht auf der Schaltfläche **Übersetze...**, und die Auswahlfelder und Schaltflächen sind gesperrt. Bei mehr als 50 Äußerungen weist ein Hinweis darauf hin, dass die Übersetzung mehrere Minuten dauern kann. Die Seite wartet auf das Sprachmodell. Bleiben Sie darauf, bis der Dialog sich schließt. Verlassen Sie die Seite trotzdem, läuft die Übersetzung auf dem Server weiter. Sie sehen sie, wenn Sie die Transkription später erneut öffnen. Ein neuer Versuch, bevor sie fertig ist, schlägt fehl. Danach zeigt der Editor die Ansicht **Übersetzt**.
@@ -28,7 +28,7 @@ Gibt es eine Verfeinerung, zeigt der Dialog den Umschalter **Quelle** mit **Orig
 
 ## Ansehen, lesen und löschen
 
-Die Ansicht **Übersetzt** ist schreibgeschützt. Die Reiter **SRT**, **VTT**, **JSON** und **TXT** zeigen die Übersetzung, solange **Übersetzt** gewählt ist (siehe „Formatansicht“).
+Die Ansicht **Übersetzt** zeigt die übersetzten Äußerungen und ist schreibgeschützt. Solange **Übersetzt** gewählt ist, zeigen die Reiter **SRT**, **VTT**, **JSON** und **TXT** die Übersetzung statt des Originals, mit denselben Namen der Sprechenden (siehe „Formatansicht“).
 
 Eine Übersetzung existiert pro Transkription nur einmal. Für eine andere Sprache klicken Sie auf **Übersetzung löschen** und übersetzen dann neu. Das Löschen geschieht nach einer Rückfrage.
 
