@@ -68,7 +68,7 @@ Neben der Schaltfläche zeigt eine Zeile den letzten Speichervorgang dieser Tran
 | **Die Bibliothek hat ihr Speicherkontingent überschritten.** | Die Bibliothek ist voll. Schaffen Sie darin Platz und speichern Sie dann erneut. |
 | **Es ist zu viel, um es auf einmal zu speichern.** | **In {{seafile_name}} speichern** sendet höchstens 50 Dateien und 20 MB Text auf einmal, oder {{seafile_name}} hat eine Datei als zu groß abgelehnt. Wählen Sie weniger Formate, oder schalten Sie **Aufnahme einbeziehen** aus, wenn die Aufnahme zu groß ist. |
 | **{{seafile_name}} war nicht erreichbar.** | Versuchen Sie es später erneut. |
-| **Das Speichern wurde durch einen Neustart unterbrochen. Versuchen Sie es erneut.** | transkribierBAR wurde während des Speicherns neu gestartet. Klicken Sie erneut auf **In {{seafile_name}} speichern**. |
+| **Das Speichern wurde unterbrochen. Versuchen Sie es erneut.** | transkribierBAR wurde während des Speicherns neu gestartet oder konnte nicht festhalten, wie das Speichern ausgegangen ist. Klicken Sie erneut auf **In {{seafile_name}} speichern**. |
 | **Der Ordnername ist nicht gültig.** | Ein **Ordner** darf keinen Backslash, keine Steuerzeichen und keine Emojis enthalten, und keiner seiner Teile darf `.` oder `..` sein. Korrigieren Sie ihn. |
 | **Es ist keine Bibliothek verbunden.** | Verbinden Sie in den **Einstellungen** eine Bibliothek. |
 | **Das Speichern in {{seafile_name}} ist fehlgeschlagen.** | Ein anderer Fehler. Versuchen Sie es später erneut. |

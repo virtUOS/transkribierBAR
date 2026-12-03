@@ -127,6 +127,8 @@ def check_manual_files(files: Sequence[TextFile]) -> list[TextFile]:
 _running_saves: dict[str, asyncio.Task] = {}
 # Automatic saves between schedule_auto_save and start_save (strong references).
 _scheduled: set[asyncio.Task] = set()
+# Saves whose row start_save is writing, before their task exists.
+_starting: set[str] = set()
 # Makes start_save's check and start one step across its awaited row write.
 _start_lock = asyncio.Lock()
 _save_slots = asyncio.Semaphore(2)
@@ -143,16 +145,23 @@ async def start_save(
     async with _start_lock:
         if transcription_id in _running_saves:
             return False
-        async with get_db() as db:
-            await db.execute(
-                "INSERT INTO seafile_exports (transcription_id, user_id, status, trigger) VALUES (?, ?, 'saving', ?) "
-                "ON CONFLICT(transcription_id) DO UPDATE SET status = 'saving', trigger = excluded.trigger, "
-                "error_code = NULL, updated_at = CURRENT_TIMESTAMP",
-                (transcription_id, user_id, trigger),
-            )
-            await db.commit()
-        task = asyncio.create_task(_run_save(transcription_id, user_id, trigger, files))
-        _running_saves[transcription_id] = task
+        # Known as running before the row says "saving", so get_export never reads a
+        # save that is starting as interrupted.
+        _starting.add(transcription_id)
+        try:
+            async with get_db() as db:
+                await db.execute(
+                    "INSERT INTO seafile_exports (transcription_id, user_id, status, trigger) "
+                    "VALUES (?, ?, 'saving', ?) "
+                    "ON CONFLICT(transcription_id) DO UPDATE SET status = 'saving', trigger = excluded.trigger, "
+                    "error_code = NULL, updated_at = CURRENT_TIMESTAMP",
+                    (transcription_id, user_id, trigger),
+                )
+                await db.commit()
+            task = asyncio.create_task(_run_save(transcription_id, user_id, trigger, files))
+            _running_saves[transcription_id] = task
+        finally:
+            _starting.discard(transcription_id)
 
     def _forget(t: asyncio.Task) -> None:
         if _running_saves.get(transcription_id) is t:
@@ -218,7 +227,12 @@ async def _run_save(
             # Only the type: the message of an unexpected error could carry request details.
             error_code = "seafile_failed"
             logger.warning("Seafile save of %s failed: %s", transcription_id, type(err).__name__)
-        await _finish(transcription_id, user_id, error_code)
+        try:
+            await _finish(transcription_id, user_id, error_code)
+        except Exception as err:
+            # The row stays "saving", which get_export reads as interrupted once this task is gone.
+            logger.warning("Seafile save of %s could not store its result: %s", transcription_id, type(err).__name__)
+            error_code = error_code or "seafile_failed"
         inc(seafile_saves_total, trigger, "failed" if error_code else "ok")
 
 
@@ -330,8 +344,13 @@ async def get_export(db, transcription_id: str, user_id: str) -> dict | None:
         return None
     if row["status"] is None:
         return {"status": "none", "saved_at": None, "error_code": None, "folder_url": None}
+    status, error_code = row["status"], row["error_code"]
+    if status == "saving" and transcription_id not in _running_saves and transcription_id not in _starting:
+        # No save runs for it (one process, as _running_transcriptions assumes): its
+        # task ended without storing a result, so the row would read "saving" forever.
+        status, error_code = "failed", "seafile_interrupted"
     url = folder_url(row["repo_id"], row["repo_name"], row["folder"]) if row["folder"] and row["repo_id"] else None
-    return {"status": row["status"], "saved_at": row["saved_at"], "error_code": row["error_code"], "folder_url": url}
+    return {"status": status, "saved_at": row["saved_at"], "error_code": error_code, "folder_url": url}
 
 
 async def mark_interrupted_saves() -> int:

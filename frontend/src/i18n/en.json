@@ -610,7 +610,7 @@
       "seafile_quota_exceeded": "The library is over its quota.",
       "seafile_too_large": "There is too much to save at once.",
       "seafile_unreachable": "{{name}} could not be reached.",
-      "seafile_interrupted": "The save was interrupted by a restart. Try again.",
+      "seafile_interrupted": "The save was interrupted. Try again.",
       "seafile_not_connected": "No library is connected.",
       "seafile_save_in_progress": "A save is already running.",
       "seafile_invalid_folder": "The folder name is not valid.",

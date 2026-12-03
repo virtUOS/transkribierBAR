@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import sqlite3
+from contextlib import asynccontextmanager
 from email.parser import BytesParser
 from email.policy import default as default_policy
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -856,6 +857,67 @@ async def test_export_routes_404_when_disabled(monkeypatch):
     async with _client() as c:
         assert (await c.get("/api/seafile/transcriptions/t1", headers=ALICE)).status_code == 404
         assert (await c.post("/api/seafile/transcriptions/t1/save", json={}, headers=ALICE)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_a_saving_row_without_a_running_save_reads_as_interrupted():
+    await _seed()
+    async with get_db() as db:
+        await db.execute(
+            "INSERT INTO seafile_exports (transcription_id, user_id, folder, status, trigger) "
+            "VALUES ('t1', 'alice', '/x', 'saving', 'manual')"
+        )
+        await db.commit()
+    async with _client() as c:
+        got = await c.get("/api/seafile/transcriptions/t1", headers=ALICE)
+    assert got.json()["status"] == "failed"
+    assert got.json()["error_code"] == "seafile_interrupted"
+
+
+@pytest.mark.asyncio
+async def test_a_starting_save_never_reads_as_interrupted(monkeypatch):
+    """The id is registered before the row says "saving", so a status request in between sees it running."""
+    await _seed()
+    await _connect()
+    real_get_db = seafile_export.get_db
+    seen = []
+
+    @asynccontextmanager
+    async def _spy():
+        async with real_get_db() as db:
+            yield db
+        # Whatever this connection wrote is committed; a status request may come right now.
+        async with real_get_db() as other:
+            seen.append(await seafile_export.get_export(other, "t1", "alice"))
+
+    monkeypatch.setattr(seafile_export, "get_db", _spy)
+    with respx.mock(assert_all_called=False) as m:
+        fake = FakeSeafile().install(m)
+        fake.gate = asyncio.Event()
+        assert await seafile_export.start_save("t1", "alice", "manual", [])
+        first = seen[0]
+        fake.gate.set()
+        await _drain()
+    assert first["status"] == "saving"
+    assert (await _export())["status"] == "saved"
+
+
+@pytest.mark.asyncio
+async def test_a_result_that_cannot_be_stored_is_logged_and_counted(monkeypatch, caplog):
+    await _seed()
+    await _connect()
+    locked = sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(seafile_export, "_finish", AsyncMock(side_effect=locked))
+    before = (_saves("manual", "ok"), _saves("manual", "failed"))
+    with respx.mock(assert_all_called=False) as m:
+        FakeSeafile().install(m)
+        assert await seafile_export.start_save("t1", "alice", "manual", [])
+        await _drain()  # raises if the task ended with an exception
+    assert "Seafile save of t1 could not store its result: OperationalError" in caplog.text
+    assert (_saves("manual", "ok"), _saves("manual", "failed")) == (before[0], before[1] + 1)
+    async with _client() as c:
+        got = await c.get("/api/seafile/transcriptions/t1", headers=ALICE)
+    assert (got.json()["status"], got.json()["error_code"]) == ("failed", "seafile_interrupted")
 
 
 @pytest.mark.asyncio

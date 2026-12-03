@@ -68,7 +68,7 @@ Next to the button, a line shows the last save of this transcription, the automa
 | **The library is over its quota.** | The library is full. Make room in it, then save again. |
 | **There is too much to save at once.** | **Save to {{seafile_name}}** sends at most 50 files and 20 MB of text at once, or {{seafile_name}} refused a file as too large. Choose fewer formats, or turn off **Include the recording** if the recording is too large. |
 | **{{seafile_name}} could not be reached.** | Try again later. |
-| **The save was interrupted by a restart. Try again.** | transkribierBAR was restarted during the save. Click **Save to {{seafile_name}}** again. |
+| **The save was interrupted. Try again.** | transkribierBAR was restarted during the save, or could not record how the save ended. Click **Save to {{seafile_name}}** again. |
 | **The folder name is not valid.** | A **Folder** must not contain a backslash, control characters or emoji, and none of its parts may be `.` or `..`. Correct it. |
 | **No library is connected.** | Connect a library in **Settings**. |
 | **Saving to {{seafile_name}} failed.** | Any other error. Try again later. |

@@ -610,7 +610,7 @@
       "seafile_quota_exceeded": "Die Bibliothek hat ihr Speicherkontingent überschritten.",
       "seafile_too_large": "Es ist zu viel, um es auf einmal zu speichern.",
       "seafile_unreachable": "{{name}} war nicht erreichbar.",
-      "seafile_interrupted": "Das Speichern wurde durch einen Neustart unterbrochen. Versuchen Sie es erneut.",
+      "seafile_interrupted": "Das Speichern wurde unterbrochen. Versuchen Sie es erneut.",
       "seafile_not_connected": "Es ist keine Bibliothek verbunden.",
       "seafile_save_in_progress": "Es läuft bereits ein Speichervorgang.",
       "seafile_invalid_folder": "Der Ordnername ist nicht gültig.",
