@@ -31,6 +31,8 @@ const llmConfig: ConfigResponse = {
   logout_url: '',
   popular_languages: [],
   enabled_languages: [],
+  seafile_enabled: false,
+  seafile_name: '',
 }
 
 // Five rows, rendered by setup(); most display, search, editing, refinement and

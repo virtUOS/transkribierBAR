@@ -12,6 +12,7 @@ import type {
   Invitation, InvitationCreated, InvitationAcceptResponse,
   TranslationResult, UtteranceSource,
   AssistantChatRequest,
+  SeafileConnection, SeafileConnectionRequest, SeafileExport, SeafileTextFile,
 } from './types'
 import { SseParser } from './sse'
 
@@ -325,6 +326,22 @@ export const api = {
       throw new ApiError(response.status, error.detail || response.statusText, error.code)
     }
   },
+
+  // --- Seafile ---
+
+  getSeafileConnection: () => request<SeafileConnection>('/api/seafile/connection'),
+
+  saveSeafileConnection: (req: SeafileConnectionRequest) =>
+    request<SeafileConnection>('/api/seafile/connection', { method: 'PUT', body: JSON.stringify(req) }),
+
+  deleteSeafileConnection: async (): Promise<void> => {
+    await fetchApi('/api/seafile/connection', { method: 'DELETE' })
+  },
+
+  getSeafileExport: (id: string) => request<SeafileExport>(`/api/seafile/transcriptions/${id}`),
+
+  saveToSeafile: (id: string, files: SeafileTextFile[]) =>
+    request<SeafileExport>(`/api/seafile/transcriptions/${id}/save`, { method: 'POST', body: JSON.stringify({ files }) }),
 
   // --- Invitations ---
 

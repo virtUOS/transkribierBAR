@@ -15,6 +15,8 @@ function buildConfig(overrides: Partial<ConfigResponse> = {}): ConfigResponse {
     logout_url: '',
     popular_languages: [],
     enabled_languages: [],
+    seafile_enabled: false,
+    seafile_name: '',
     ...overrides,
   }
 }

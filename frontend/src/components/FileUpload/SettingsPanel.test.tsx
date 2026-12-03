@@ -35,6 +35,8 @@ function buildConfig(whisper_models: string[]): ConfigResponse {
     logout_url: '',
     popular_languages: [],
     enabled_languages: [],
+    seafile_enabled: false,
+    seafile_name: '',
   }
 }
 

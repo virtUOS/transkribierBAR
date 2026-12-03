@@ -34,6 +34,8 @@ const config: ConfigResponse = {
   logout_url: '',
   popular_languages: [],
   enabled_languages: [],
+  seafile_enabled: false,
+  seafile_name: '',
 }
 
 function preset(id: string, overrides: Partial<TranscriptionPreset>): TranscriptionPreset {
