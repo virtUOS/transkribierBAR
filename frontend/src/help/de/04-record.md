@@ -24,6 +24,8 @@ Klicken Sie auf **Aufnahme starten**. Ein kurzer Signalton zeigt den Start an. D
 
 Während der Aufnahme stehen **Pause**, **Stopp** und **Verwerfen** bereit. Nach **Pause** heißt die erste Schaltfläche **Fortsetzen**. **Verwerfen** löscht die Aufnahme und führt zurück zum Start.
 
+Auf Smartphones und Tablets kann der Browser die Tonaufnahme beenden, sobald sich der Bildschirm ausschaltet. Während der Aufnahme und in der Pause hält transkribierBAR den Bildschirm deshalb an, sofern Ihr Browser das zulässt. Schalten Sie den Bildschirm selbst aus, kann die Aufnahme so lange stumm bleiben, wie er aus ist.
+
 ## Nach dem Stopp
 
 Nach **Stopp** lädt transkribierBAR die Aufnahme automatisch hoch (**Aufnahme wird hochgeladen...**). Danach geht es weiter wie beim Hochladen: Sie sehen die Einstellungen und klicken auf **Transkribieren**. **Verwerfen** steht auch hier bereit. Schlägt der Upload fehl, erscheint eine Fehlermeldung mit **Erneut versuchen** und **Verwerfen**.

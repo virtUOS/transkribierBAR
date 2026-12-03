@@ -24,6 +24,8 @@ Click **Start Recording**. A short beep signals the start. The display counts th
 
 While recording, **Pause**, **Stop** and **Discard** are available. After **Pause**, the first button reads **Resume**. **Discard** deletes the recording and returns to the start.
 
+On phones and tablets, the browser can stop capturing sound once the screen turns off. While recording or paused, transkribierBAR therefore keeps the screen on, if your browser allows it. If you switch the screen off yourself, the recording may stay silent for as long as the screen is off.
+
 ## After stopping
 
 After **Stop**, transkribierBAR uploads the recording automatically (**Uploading recording...**). Then it continues as with uploading: you see the settings and click **Transcribe**. **Discard** is available here too. If the upload fails, an error message appears with **Retry** and **Discard**.

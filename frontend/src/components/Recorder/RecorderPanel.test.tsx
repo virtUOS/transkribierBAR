@@ -4,6 +4,7 @@ import i18n from '../../i18n'
 import { api } from '../../api/client'
 import type { FileInfo } from '../../api/types'
 import { useStore } from '../../store'
+import { installFakeWakeLock, removeFakeWakeLock } from '../../test/fakeWakeLock'
 import { RecorderPanel } from './RecorderPanel'
 
 const recorder = vi.hoisted(() => ({
@@ -125,5 +126,38 @@ describe('RecorderPanel after the camera fell back to audio only', () => {
 
     await waitFor(() => expect(upload).toHaveBeenCalledTimes(1))
     expect(upload).toHaveBeenCalledWith(expect.any(File), false)
+  })
+})
+
+// https://github.com/virtUOS/transkribierBAR/issues/343: on phones the browser can stop
+// capturing audio once the screen turns off.
+describe('RecorderPanel screen wake lock', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en')
+    useStore.getState().reset()
+    recorder.current.state = 'idle'
+    recorder.current.blob = null
+    recorder.current.stream = null
+  })
+
+  afterEach(() => removeFakeWakeLock())
+
+  it('keeps the screen on while recording or paused, not before or after', async () => {
+    const lock = installFakeWakeLock()
+    const { rerender } = render(<RecorderPanel />)
+    await waitFor(() => expect(lock.request).not.toHaveBeenCalled())
+
+    recorder.current.state = 'recording'
+    rerender(<RecorderPanel />)
+    await waitFor(() => expect(lock.held()).toHaveLength(1))
+
+    recorder.current.state = 'paused'
+    rerender(<RecorderPanel />)
+    await waitFor(() => expect(lock.held()).toHaveLength(1))
+
+    recorder.current.state = 'stopped'
+    rerender(<RecorderPanel />)
+    await waitFor(() => expect(lock.held()).toHaveLength(0))
+    expect(lock.request).toHaveBeenCalledTimes(1)
   })
 })
