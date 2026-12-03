@@ -114,6 +114,8 @@ async def test_redirect_is_not_followed():
         ("info", 404, "not_found"),
         ("link", 443, "quota_exceeded"),
         ("upload", 413, "too_large"),
+        # Seafile's file server refuses a file over max_upload_size with 442 (#364).
+        ("upload", 442, "too_large"),
         # The upload link's own access token authorizes the POST, not the library
         # token: its refusal (an expired link) must not read as a revoked token.
         ("upload", 403, "failed"),

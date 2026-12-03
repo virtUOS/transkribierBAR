@@ -44,7 +44,8 @@ def _map_status(status: int, *, write: bool) -> str:
         return "not_found"
     if status == 443:
         return "quota_exceeded"
-    if status == 413:
+    # 442: Seafile's file server refusing a file over max_upload_size; 413: a proxy's body limit.
+    if status in (413, 442):
         return "too_large"
     if status >= 500:
         return "unreachable"
