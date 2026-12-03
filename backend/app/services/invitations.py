@@ -126,7 +126,8 @@ async def revoke_invitation(db: Connection, *, invitation_id: str) -> bool:
 
 
 async def resolve_invitation_token(db: Connection, *, raw_token: str) -> dict:
-    """Resolve a raw token, raising the specific error for revoked/accepted/expired rows (in that precedence) before the token's expiry check."""
+    """Resolve a raw token, raising the specific error for revoked/accepted/expired rows
+    (in that precedence) before the token's expiry check."""
     token_hash = _hash_token(raw_token)
     cursor = await db.execute(
         "SELECT id, email, status, expires_at FROM invitations WHERE token_hash = ?",

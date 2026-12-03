@@ -243,7 +243,8 @@ async def _insert_file(file_path, mp3_path):
     async with get_db() as db:
         await db.execute("INSERT OR IGNORE INTO users (id, email) VALUES ('dev-user', 'dev@localhost')")
         await db.execute(
-            "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, expires_at) "
+            "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, "
+            "expires_at) "
             "VALUES ('legacy', 'dev-user', 'a.mp3', ?, ?, 'mp3', 1, '2999-01-01 00:00:00')",
             (file_path, mp3_path),
         )
@@ -373,12 +374,14 @@ async def _seed(
     async with get_db() as db:
         await db.execute("INSERT OR IGNORE INTO users (id, email) VALUES (?, ?)", (user_id, f"{user_id}@x"))
         await db.execute(
-            "INSERT OR IGNORE INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, expires_at) "
+            "INSERT OR IGNORE INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, "
+            "file_size, expires_at) "
             "VALUES (?, ?, 'a.mp3', ?, ?, 'mp3', 1, '2999-01-01 00:00:00')",
             (file_id, user_id, file_path, mp3_path),
         )
         await db.execute(
-            "INSERT INTO transcriptions (id, user_id, file_id, asr_backend, asr_job_id, status, language, result_json, error_message) "
+            "INSERT INTO transcriptions (id, user_id, file_id, asr_backend, asr_job_id, status, language, "
+            "result_json, error_message) "
             "VALUES (?, ?, ?, 'murmurai', ?, ?, 'en', ?, ?)",
             (
                 txn_id,

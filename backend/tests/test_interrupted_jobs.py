@@ -123,7 +123,8 @@ def test_startup_does_not_wait_for_remote_cleanup(tmp_path, monkeypatch):
         await init_db(settings.db_path)
         async with get_db() as db:
             await db.execute(
-                "INSERT INTO transcriptions (id, status, refined_utterances_json) VALUES ('t-refining', 'completed', '')"
+                "INSERT INTO transcriptions (id, status, refined_utterances_json) "
+                "VALUES ('t-refining', 'completed', '')"
             )
             await db.commit()
 

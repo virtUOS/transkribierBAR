@@ -407,7 +407,8 @@ async def create_bundle(body: BundleCreate, user: UserInfo = Depends(get_current
         await _verify_bundle_preset_ownership(db, body, user.id)
         await db.execute(
             """INSERT INTO preset_bundles
-               (id, user_id, name, transcription_preset_id, analysis_preset_id, refinement_preset_id, translate_language)
+               (id, user_id, name, transcription_preset_id, analysis_preset_id, refinement_preset_id,
+                translate_language)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (
                 bundle_id,
@@ -509,7 +510,8 @@ async def set_default_bundle(bundle_id: str, user: UserInfo = Depends(get_curren
 async def clear_default_bundle(user: UserInfo = Depends(get_current_user)):
     async with get_db() as db:
         await db.execute(
-            "UPDATE preset_bundles SET is_default = 0, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND is_default = 1",
+            """UPDATE preset_bundles SET is_default = 0, updated_at = CURRENT_TIMESTAMP
+               WHERE user_id = ? AND is_default = 1""",
             (user.id,),
         )
         await db.commit()

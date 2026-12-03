@@ -218,13 +218,15 @@ async def test_init_db_backfills_and_normalizes(tmp_path):
     async with get_db(db_path) as db:
         await db.execute("INSERT INTO users (id) VALUES ('u')")
         await db.execute(
-            "INSERT INTO files (id, user_id, created_at, expires_at) VALUES ('f-null', 'u', '2024-01-01 00:00:00', NULL)"
+            "INSERT INTO files (id, user_id, created_at, expires_at) "
+            "VALUES ('f-null', 'u', '2024-01-01 00:00:00', NULL)"
         )
         await db.execute(
             "INSERT INTO files (id, user_id, expires_at) VALUES ('f-iso', 'u', '2024-01-01T12:30:00+00:00')"
         )
         await db.execute(
-            "INSERT INTO api_tokens (id, user_id, name, prefix, token_hash, expires_at) VALUES ('tok', 'u', 'n', 'p', 'h', NULL)"
+            "INSERT INTO api_tokens (id, user_id, name, prefix, token_hash, expires_at) "
+            "VALUES ('tok', 'u', 'n', 'p', 'h', NULL)"
         )
         await db.execute("INSERT INTO transcriptions (id, translated_utterances_json) VALUES ('tr', '[]')")
         await db.execute("INSERT INTO transcriptions (id, translated_utterances_json) VALUES ('tr-busy', '')")

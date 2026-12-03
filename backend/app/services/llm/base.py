@@ -382,7 +382,7 @@ class LLMProvider(ABC):
         refined = [dict(u) for u in utterances]
         failed_ranges: list[tuple[int, int]] = []
         summaries: list[str] = []
-        for (a, b), data in zip(ranges, results):
+        for (a, b), data in zip(ranges, results, strict=True):
             if data is None:
                 failed_ranges.append((a, b))
                 continue

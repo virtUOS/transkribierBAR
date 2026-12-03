@@ -25,13 +25,18 @@ GUIDE = """<!doctype html><html lang="{lang}"><body>
 <ul><li>intro</li>
 <!--tw-feature:llm--><li>llm toc</li><!--/tw-feature:llm-->
 </ul>
-<!--tw-feature:contact--><p>Mail <a href="mailto:__TW_SETTING_contact_email__">__TW_SETTING_contact_email__</a>.</p><!--/tw-feature:contact-->
+<!--tw-feature:contact-->
+<p>Mail <a href="mailto:__TW_SETTING_contact_email__">__TW_SETTING_contact_email__</a>.</p>
+<!--/tw-feature:contact-->
 <p>keep __TW_SETTING_retention_days__ days, v__TW_SETTING_app_version__</p>
 <!--tw-feature:llm--><section>llm section</section><!--/tw-feature:llm-->
 <!--tw-feature:privacy--><a href="/handbuch/datenschutz/">privacy</a><!--/tw-feature:privacy-->
 </body></html>"""
 
-SHELL = '<html lang="{lang}"><body>\n__TW_NOTICE_FALLBACK__\n<article class="notice" lang="__TW_NOTICE_LANG__">__TW_PRIVACY_NOTICE__</article></body></html>'
+SHELL = (
+    '<html lang="{lang}"><body>\n__TW_NOTICE_FALLBACK__\n'
+    '<article class="notice" lang="__TW_NOTICE_LANG__">__TW_PRIVACY_NOTICE__</article></body></html>'
+)
 
 
 @pytest.fixture

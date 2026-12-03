@@ -98,7 +98,7 @@ async def start_transcription(
         mp3_path = await ensure_clean_asr_copy(file_row["file_path"], file_row["mp3_path"])
     except Exception as e:
         logging.warning("Could not prepare the ASR copy of file %s: %s", req.file_id, e)
-        raise HTTPException(status_code=422, detail="Could not prepare the audio for transcription.")
+        raise HTTPException(status_code=422, detail="Could not prepare the audio for transcription.") from e
     if mp3_path != file_row["mp3_path"]:
         async with get_db() as db:
             await db.execute("UPDATE files SET mp3_path = ? WHERE id = ?", (mp3_path, req.file_id))
@@ -634,7 +634,8 @@ async def archive_transcription(transcription_id: str, user: UserInfo = Depends(
 async def list_transcriptions(user: UserInfo = Depends(get_current_user)):
     async with get_db() as db:
         cursor = await db.execute(
-            """SELECT t.id, t.file_id, f.original_filename, t.status, t.language, t.model, t.created_at, f.file_size, f.expires_at, f.is_archived, t.title, f.has_video
+            """SELECT t.id, t.file_id, f.original_filename, t.status, t.language, t.model, t.created_at,
+                      f.file_size, f.expires_at, f.is_archived, t.title, f.has_video
                FROM transcriptions t
                JOIN files f ON t.file_id = f.id
                WHERE t.user_id = ?

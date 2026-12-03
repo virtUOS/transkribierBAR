@@ -76,7 +76,7 @@ async def post_invitation(
                 created_by=admin.email or admin.id,
             )
         except DuplicatePendingInvitationError as e:
-            raise HTTPException(status_code=409, detail=str(e))
+            raise HTTPException(status_code=409, detail=str(e)) from e
 
     # Pre-create in Keycloak and trigger its own setup-email flow.
     try:
@@ -91,7 +91,7 @@ async def post_invitation(
         async with get_db() as db:
             await db.execute("DELETE FROM invitations WHERE id = ?", (inv["id"],))
             await db.commit()
-        raise HTTPException(status_code=503, detail=f"Keycloak error: {e}")
+        raise HTTPException(status_code=503, detail=f"Keycloak error: {e}") from e
 
     # Send our own invitation email with the /invite/<token> landing link.
     # SMTP is blocking; run it off the event loop.
@@ -106,7 +106,7 @@ async def post_invitation(
         async with get_db() as db:
             await db.execute("DELETE FROM invitations WHERE id = ?", (inv["id"],))
             await db.commit()
-        raise HTTPException(status_code=503, detail=f"Invitation email failed: {e}")
+        raise HTTPException(status_code=503, detail=f"Invitation email failed: {e}") from e
 
     inc(invitations_created_total)
     return InvitationCreated(**inv)
@@ -139,13 +139,13 @@ async def post_accept(req: InvitationAcceptRequest):
         try:
             await resolve_invitation_token(db, raw_token=req.token)
         except InvitationNotFoundError:
-            raise HTTPException(status_code=404, detail="Invitation not found")
+            raise HTTPException(status_code=404, detail="Invitation not found") from None
         except InvitationExpiredError:
-            raise HTTPException(status_code=410, detail="Invitation expired")
+            raise HTTPException(status_code=410, detail="Invitation expired") from None
         except InvitationRevokedError:
-            raise HTTPException(status_code=410, detail="Invitation revoked")
+            raise HTTPException(status_code=410, detail="Invitation revoked") from None
         except InvitationAlreadyAcceptedError:
-            raise HTTPException(status_code=410, detail="Invitation already used")
+            raise HTTPException(status_code=410, detail="Invitation already used") from None
 
     # Acceptance proper happens on the invitee's first login via the dependency
     # gate in dependencies.py. Here we just point them at Keycloak's account

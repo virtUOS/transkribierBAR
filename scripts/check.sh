@@ -20,7 +20,7 @@ done
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 
 step "backend: ruff"
-(cd "$root/backend" && "$python" -m ruff check)
+(cd "$root/backend" && "$python" -m ruff check && "$python" -m ruff format --check)
 
 step "backend: pytest with coverage"
 (cd "$root/backend" && LLM_API_KEY=${LLM_API_KEY:-dummy} "$python" -m pytest -q --cov)

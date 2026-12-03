@@ -125,7 +125,10 @@ class OpenAIProvider(LLMProvider):
             messages=[
                 {
                     "role": "system",
-                    "content": "Generate a short descriptive title (max 8 words) for the following transcript. Return ONLY the title text, nothing else. No quotes, no punctuation at the end.",
+                    "content": (
+                        "Generate a short descriptive title (max 8 words) for the following transcript. "
+                        "Return ONLY the title text, nothing else. No quotes, no punctuation at the end."
+                    ),
                 },
                 {"role": "user", "content": transcript[:2000]},
             ],

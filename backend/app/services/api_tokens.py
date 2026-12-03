@@ -46,7 +46,8 @@ async def create_token(
 
     # Check per-user cap (count truly active tokens: non-revoked and non-expired)
     cursor = await db.execute(
-        "SELECT COUNT(*) FROM api_tokens WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)",
+        """SELECT COUNT(*) FROM api_tokens
+           WHERE user_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)""",
         (user_id, now),
     )
     row = await cursor.fetchone()
@@ -58,7 +59,8 @@ async def create_token(
 
     # Check for duplicate name among active (non-revoked, non-expired) tokens
     cursor = await db.execute(
-        "SELECT id FROM api_tokens WHERE user_id = ? AND name = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)",
+        """SELECT id FROM api_tokens
+           WHERE user_id = ? AND name = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)""",
         (user_id, name, now),
     )
     row = await cursor.fetchone()

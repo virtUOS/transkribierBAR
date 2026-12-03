@@ -84,7 +84,12 @@ def build_system_prompt(chapter_hints: list | None = None, language: str | None 
                 parts.append(f'Description: "{hint.description}"')
             hint_lines.append(f"{i}. {' — '.join(parts)}")
         prompt += (
-            "\n\nThe user has provided the following chapter guidelines. Use these to guide your chapter segmentation. Match each hint to the relevant portion of the transcript. If a hint does not match any content in the recording, still include it as a chapter with start_time and end_time both set to 0, and explain in the summary field that this topic was not covered in the recording.\n\n"
+            "\n\nThe user has provided the following chapter guidelines. "
+            "Use these to guide your chapter segmentation. "
+            "Match each hint to the relevant portion of the transcript. "
+            "If a hint does not match any content in the recording, still include it as a chapter "
+            "with start_time and end_time both set to 0, "
+            "and explain in the summary field that this topic was not covered in the recording.\n\n"
             + "\n".join(hint_lines)
         )
     return prompt
@@ -144,7 +149,7 @@ CONSOLIDATION_PROMPT = """You were given a long transcript split into chunks. He
 
 {chunk_summaries}
 
-Consolidate these into a single summary with unified chapters. {language_instruction}Respond ONLY with valid JSON matching the schema."""
+Consolidate these into a single summary with unified chapters. {language_instruction}Respond ONLY with valid JSON matching the schema."""  # noqa: E501  # prompt text: wrapping its lines would change what the model reads
 
 
 CONSOLIDATION_PROMPT_WITH_HINTS = """You were given a long transcript split into chunks. Here are the summaries of each chunk:
@@ -155,7 +160,7 @@ The following chapter guidelines were provided by the user. Ensure each guidelin
 
 {hint_text}
 
-Consolidate these into a single summary with unified chapters. {language_instruction}Respond ONLY with valid JSON matching the schema."""
+Consolidate these into a single summary with unified chapters. {language_instruction}Respond ONLY with valid JSON matching the schema."""  # noqa: E501  # prompt text: wrapping its lines would change what the model reads
 
 
 def build_consolidation_prompt(
@@ -252,7 +257,7 @@ Use speaker names exactly as they appear in the transcript. If no speaker labels
 Respond ONLY with valid JSON matching this schema:
 {schema}
 
-Do not include any text outside the JSON object."""
+Do not include any text outside the JSON object."""  # noqa: E501  # prompt text: wrapping its lines would change what the model reads
 
 
 def build_protocol_system_prompt(language: str | None = None) -> str:
@@ -281,7 +286,7 @@ PROTOCOL_CONSOLIDATION_PROMPT = """You were given a long meeting transcript spli
 
 Consolidate these into a single meeting protocol. Merge duplicate participants, unify key points, decisions, and action items. {language_instruction} Respond ONLY with valid JSON matching this schema:
 
-{schema}"""
+{schema}"""  # noqa: E501  # prompt text: wrapping its lines would change what the model reads
 
 
 REFINEMENT_SCHEMA = {
@@ -334,7 +339,7 @@ If you are unsure whether something is an error, leave it unchanged.
 Return a changes_summary string describing what you changed at a high level (e.g. "Fixed 3 punctuation errors, normalized 'Fourier' spelling across 2 utterances, removed 4 hesitation sounds"). If nothing needed changing, set changes_summary to "No changes needed".
 
 Return valid JSON matching this schema:
-{schema}"""
+{schema}"""  # noqa: E501  # prompt text: wrapping its lines would change what the model reads
 
 REFINEMENT_CONTEXT_ADDENDUM = """
 Additional context provided by the user to guide your corrections:
@@ -394,7 +399,7 @@ REFINEMENT_CONSOLIDATION_PROMPT = """You received multiple changes_summary strin
 Individual summaries:
 {summaries}
 
-Return a single combined summary string (not JSON, just the text)."""
+Return a single combined summary string (not JSON, just the text)."""  # noqa: E501  # prompt text: wrapping its lines would change what the model reads
 
 
 TRANSLATION_SCHEMA = {
@@ -430,7 +435,7 @@ Rules:
 {language_instruction}Respond ONLY with valid JSON matching this schema:
 {schema}
 
-Do not include any text outside the JSON object."""
+Do not include any text outside the JSON object."""  # noqa: E501  # prompt text: wrapping its lines would change what the model reads
 
 
 def build_translation_system_prompt(target_language: str) -> str:
@@ -472,7 +477,7 @@ For each agenda item, summarize what was discussed, any decisions made, and acti
 Respond ONLY with valid JSON matching this schema:
 {schema}
 
-Do not include any text outside the JSON object.""",
+Do not include any text outside the JSON object.""",  # noqa: E501  # prompt text: wrapping its lines would change what the model reads
         "schema": SUMMARY_SCHEMA,
     },
 }

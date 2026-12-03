@@ -101,7 +101,7 @@ async def test_seed_base_date_shifts_timestamps(tmp_path):
 
     sql = "SELECT expires_at, created_at FROM files ORDER BY original_filename"
     base, later = await _rows(default_db, sql), await _rows(shifted_db, sql)
-    for a, b in zip(base, later):
+    for a, b in zip(base, later, strict=True):
         assert b["created_at"].startswith("2026-10-22")
         expected = date.fromisoformat(a["expires_at"][:10]) + timedelta(days=21)
         assert b["expires_at"][:10] == expected.isoformat()

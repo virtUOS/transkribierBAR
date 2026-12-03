@@ -95,7 +95,8 @@ class OllamaProvider(LLMProvider):
 
     async def generate_title(self, transcript: str) -> str:
         result = await self._chat(
-            "Generate a short descriptive title (max 8 words) for the following transcript. Return ONLY the title text, nothing else. No quotes, no punctuation at the end.",
+            "Generate a short descriptive title (max 8 words) for the following transcript. "
+            "Return ONLY the title text, nothing else. No quotes, no punctuation at the end.",
             transcript[:2000],
             operation="title",
         )

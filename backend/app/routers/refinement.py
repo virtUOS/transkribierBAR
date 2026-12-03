@@ -110,7 +110,7 @@ async def refine_transcription(
         )
         logging.error("Traceback: %s", traceback.format_exc())
         await reset_refinement_state(transcription_id, user.id)
-        raise HTTPException(status_code=500, detail="Refinement failed")
+        raise HTTPException(status_code=500, detail="Refinement failed") from e
 
     if len(llm_result.utterances) != len(original_utterances):
         await reset_refinement_state(transcription_id, user.id)
@@ -120,7 +120,7 @@ async def refine_transcription(
         )
 
     changed_indices = []
-    for i, (orig, refined) in enumerate(zip(original_utterances, llm_result.utterances)):
+    for i, (orig, refined) in enumerate(zip(original_utterances, llm_result.utterances, strict=True)):
         if orig["text"] != refined.text:
             changed_indices.append(i)
 
@@ -207,7 +207,7 @@ async def retry_failed_refinement_chunks(
                 type(e).__name__,
                 e,
             )
-            raise HTTPException(status_code=500, detail="Refinement retry failed")
+            raise HTTPException(status_code=500, detail="Refinement retry failed") from e
 
         if len(llm_result.utterances) != len(refined):
             raise HTTPException(

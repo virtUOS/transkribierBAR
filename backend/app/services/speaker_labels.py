@@ -37,7 +37,7 @@ def utterances_aligned(original: Sequence[dict], derived: Sequence[dict]) -> boo
         isinstance(o, dict)
         and isinstance(d, dict)
         and all(key in o and key in d and o[key] == d[key] for key in ("start", "end"))
-        for o, d in zip(original, derived)
+        for o, d in zip(original, derived, strict=True)
     )
 
 

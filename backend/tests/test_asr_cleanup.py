@@ -244,7 +244,8 @@ async def test_expiry_deletes_the_files_of_expired_rows_from_disk(tmp_path):
             ("f-new", new_upload, new_copy, "2999-01-01 00:00:00"),
         ]:
             await db.execute(
-                "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, expires_at) "
+                "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, "
+                "expires_at) "
                 "VALUES (?, 'dev-user', 'a.wav', ?, ?, 'wav', 1, ?)",
                 (file_id, upload, copy, expires_at),
             )

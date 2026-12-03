@@ -91,7 +91,7 @@ def generate_media(path: str, frequency: int) -> None:
 
 
 def _with_texts(utterances: list[dict], texts: list[str]) -> list[dict]:
-    return [{**u, "text": t} for u, t in zip(utterances, texts)]
+    return [{**u, "text": t} for u, t in zip(utterances, texts, strict=True)]
 
 
 async def seed(
@@ -163,7 +163,7 @@ async def seed(
             original = fx["utterances"]
             refined = _with_texts(original, fx["refined_texts"])
             translated = _with_texts(original, fx["translated_texts"])
-            changed = [i for i, (a, b) in enumerate(zip(original, refined)) if a["text"] != b["text"]]
+            changed = [i for i, (a, b) in enumerate(zip(original, refined, strict=True)) if a["text"] != b["text"]]
             refined_hash = hash_utterance_texts(refined)
             metadata = {
                 "changed_indices": changed,

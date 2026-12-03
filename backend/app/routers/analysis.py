@@ -81,7 +81,7 @@ async def generate_analysis(
                 refined_json=refined_json,
             )
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
         source_json = refined_json if chosen_source == "refined" else result_json
         source_utterances = json.loads(source_json or "[]")
@@ -175,7 +175,8 @@ async def generate_analysis(
     # Store completed analysis
     async with get_db() as db:
         await db.execute(
-            """UPDATE analyses SET analysis_json = ?, template = ?, custom_prompt = ?, language = ?, llm_provider = ?, llm_model = ?
+            """UPDATE analyses SET analysis_json = ?, template = ?, custom_prompt = ?, language = ?,
+                                   llm_provider = ?, llm_model = ?
                WHERE id = ?""",
             (
                 json.dumps(result_data),
@@ -226,7 +227,7 @@ async def _generate_with_chunking(
 
 {chr(10).join(chunk_results)}
 
-Consolidate these into a single unified result. {language_instruction}Respond ONLY with valid JSON."""
+Consolidate these into a single unified result. {language_instruction}Respond ONLY with valid JSON."""  # noqa: E501  # prompt text: wrapping its lines would change what the model reads
 
     return await _call_llm(provider, consolidation_prompt, system_prompt)
 

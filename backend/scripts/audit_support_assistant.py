@@ -11,7 +11,8 @@ Environment: AUDIT_USER (default "assistant-audit"), AUDIT_EMAIL
 (default "assistant-audit@example.org"), ONLY (regex; only questions matching
 it are asked), AUDIT_TRANSCRIPTION_ID (optional; also asks the failure question
 with view "detail" for that transcription, which must belong to AUDIT_USER).
-With INVITATION_MODE=true, AUDIT_USER must be an invited or admin identity. Standard library only, so it runs inside the production image.
+With INVITATION_MODE=true, AUDIT_USER must be an invited or admin identity.
+Standard library only, so it runs inside the production image.
 The questions are asked one at a time because the endpoint allows one
 in-flight request per user.
 

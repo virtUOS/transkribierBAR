@@ -61,12 +61,12 @@ async def upload_file(
     # Write the MP3 copy the ASR host receives (always a new file, no metadata)
     try:
         mp3_path = await convert_to_mp3(file_path)
-    except Exception:
+    except Exception as e:
         # No DB row exists yet, so nothing else would ever delete the upload
         await anyio.Path(file_path).unlink(missing_ok=True)
         inc(file_uploads_total, ext.lstrip("."), "rejected")
         inc(errors_total, "conversion_failed", "upload")
-        raise HTTPException(status_code=422, detail="Could not read the audio in this file.")
+        raise HTTPException(status_code=422, detail="Could not read the audio in this file.") from e
 
     # Detect video tracks
     if has_video is None:
@@ -87,7 +87,9 @@ async def upload_file(
             (user.id, user.email),
         )
         await db.execute(
-            "INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size, expires_at, has_video) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            """INSERT INTO files (id, user_id, original_filename, file_path, mp3_path, media_type, file_size,
+                                  expires_at, has_video)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (file_id, user.id, file.filename, file_path, mp3_path, media_type, file_size, expires_at, int(has_video)),
         )
         await db.commit()

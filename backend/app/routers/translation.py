@@ -122,7 +122,7 @@ async def translate_transcription(
                 refined_json=refined_json,
             )
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
         source_json = refined_json if chosen_source == "refined" else result_json
         source_utterances = json.loads(source_json or "[]")
@@ -152,7 +152,7 @@ async def translate_transcription(
         )
         logging.error("Traceback: %s", traceback.format_exc())
         await _undo_translation_attempt(transcription_id, user.id, previous)
-        raise HTTPException(status_code=500, detail="Translation failed")
+        raise HTTPException(status_code=500, detail="Translation failed") from e
 
     if len(translated) != len(source_utterances):
         await _undo_translation_attempt(transcription_id, user.id, previous)

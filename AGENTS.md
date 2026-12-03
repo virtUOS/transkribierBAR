@@ -48,6 +48,7 @@ uvicorn app.main:app --reload --port 8000
 pytest               # run tests
 pytest --cov         # with the coverage floor from .coveragerc, as CI runs it
 ruff check           # lint; rules in pyproject.toml, CI runs it
+ruff format          # format; CI runs `ruff format --check`
 python -m scripts.fake_services --port 8880   # fake ASR+LLM servers for running the app without GPUs
 ```
 
@@ -122,7 +123,7 @@ current numbers. Raise them when coverage grows; never lower them to get a chang
 ## Code Style
 
 - Frontend: ESLint 10 + TypeScript ESLint, no semicolons enforced by formatter
-- Backend: Ruff with `F`, `S` and `ASYNC` (config in `backend/pyproject.toml`, line length 120; the style rules are planned, #290). A deliberate finding gets `# noqa: <code>` with a one-line reason on that line, never a bare `# noqa`; the per-file ignores in `pyproject.toml` (tests, `scripts/seed_help_demo.py`) are the only config-level ones, and a new one needs a reason in a comment there. In async code, files go through `anyio` (`anyio.open_file`, `anyio.Path(...).exists()` / `.unlink(missing_ok=True)`) and longer file-system work through `asyncio.to_thread`. Standard Python conventions, async/await throughout
+- Backend: Ruff with `F`, `S`, `ASYNC`, `I`, `UP`, `B` and `E501` (line length 120), and `ruff format` (config in `backend/pyproject.toml`, #290). The target stays `py312`, so the code also runs in a 3.12 venv, not only in the 3.15 image. A deliberate finding gets `# noqa: <code>` with a one-line reason on that line (for a multi-line string, after its closing quotes: the LLM prompt templates keep their long lines that way, since wrapping them would change what the model reads), never a bare `# noqa`; the per-file ignores in `pyproject.toml` (tests, `scripts/seed_help_demo.py`) are the only config-level ones, and a new one needs a reason in a comment there. A commit that only reformats or applies automatic fixes goes into `.git-blame-ignore-revs` by its full SHA, so its pull request is merged with a merge commit, not squashed or rebased. In async code, files go through `anyio` (`anyio.open_file`, `anyio.Path(...).exists()` / `.unlink(missing_ok=True)`) and longer file-system work through `asyncio.to_thread`. Standard Python conventions, async/await throughout
 - Commit messages: conventional commits (`feat:`, `fix:`, `refactor:`, etc.)
 - Never add "Co-Authored-By" lines to commit messages
 
