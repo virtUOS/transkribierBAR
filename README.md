@@ -36,6 +36,7 @@
 - Responsive layout — mobile-friendly UI with no horizontal overflow on small screens.
 - System audio capture for recording online meetings (experimental; best on Chrome/Edge on Windows).
 - Transcription in ~99 languages; UI localized in English and German.
+- Optional saving to the user's own Seafile library: a copy when a transcription finishes, and a button that saves its current state (see "Saving to Seafile").
 
 ## Architecture
 
@@ -92,6 +93,12 @@ STATIC_DIR=                       # built frontend incl. handbuch/ (defaults to 
 DEFAULT_EXPIRY_HOURS=72           # auto-delete files after this many hours (default 3 days)
 ARCHIVE_EXPIRY_HOURS=4320         # archived files kept for this many hours (default 180 days)
 DATABASE_PATH=                    # SQLite DB path, defaults to {TEMP_PATH}/transcription.db
+
+# Seafile (optional; see "Saving to Seafile")
+ENABLE_SEAFILE=false              # let users save transcriptions to their own Seafile library
+SEAFILE_URL=                      # the Seafile server, https:// (http:// only with DEV_MODE=true)
+SEAFILE_NAME=Seafile              # the service's name in the UI and the help, default "Seafile"
+SEAFILE_TOKEN_KEY=                # Fernet key that encrypts the users' library tokens
 
 # Metrics
 ENABLE_METRICS=true
@@ -196,6 +203,48 @@ against a test deployment and read the answers (the script ships in the image at
 (`docker exec -e AUDIT_USER=… transcription …`). Set `AUDIT_TRANSCRIPTION_ID`
 to a failed transcription of that user to also ask the failure question about
 it from the detail view.
+
+## Saving to Seafile
+
+With `ENABLE_SEAFILE=true`, users connect one of their Seafile libraries under
+**Settings** and transkribierBAR saves their transcriptions there: automatically
+when a transcription finishes (the transcript in the formats they chose and, if
+they want, the recording), and with a **Save to …** button on a transcription's
+page (its current state: edits, speaker names, refinement, translation and
+analyses). Each transcription gets the folder
+`<folder>/<YYYY-MM-DD> <title or file name>` in the library. The app uses
+Seafile's library API tokens (Seahub 11, `/api/v2.1/via-repo-token/`) and never
+deletes anything in the library.
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `ENABLE_SEAFILE` | `false` | Turns the feature on: the Settings section, the save button, the automatic copy and the help section. While it is off, `/api/seafile/*` answers 404. |
+| `SEAFILE_URL` | empty | The Seafile server, for example `https://seafile.example.org`. It must start with `https://`; `http://` is accepted only with `DEV_MODE=true`. |
+| `SEAFILE_NAME` | `Seafile` | The name of the service in the UI and the help, for example "Save to Seafile". Osnabrück sets `SEAFILE_NAME=MyShare`. |
+| `SEAFILE_TOKEN_KEY` | empty | The Fernet key that encrypts each user's library token in the database. |
+
+With `ENABLE_SEAFILE=true`, the app refuses to start unless `SEAFILE_URL` starts
+with `https://` (or `http://` with `DEV_MODE=true`) and `SEAFILE_TOKEN_KEY` is a
+valid Fernet key. Generate a key with:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Keep the key as long as the database. Changing or losing it makes every stored
+library token unreadable. The connections stay, but each one reports its token as
+invalid: Settings shows "The library API token is invalid or was revoked" with the
+token field, the transcription page shows the same message and a **Connect …**
+button instead of the save button, and no automatic copy is attempted. Every user
+then has to paste a library token in Settings again. Files already saved in
+Seafile are not affected.
+
+What users do in Seafile: open the menu of the library, choose **Advanced** →
+**API Token**, give the token a name (for example `transkribierBAR`), choose
+read-write permission, and copy the token. In transkribierBAR they paste it under
+**Settings**, which refuses a read-only token. Seafile limits the token to that
+one library; users revoke it in the same dialog. Disconnecting in transkribierBAR
+deletes the stored token there, not the token in Seafile.
 
 ## Development
 
@@ -306,6 +355,9 @@ The application includes comprehensive Prometheus metrics for monitoring usage a
   - `transcription_api_tokens_created_total` — API tokens created
   - `transcription_api_tokens_revoked_total` — API tokens revoked
   - `transcription_api_token_auth_total` — API token authentication attempts by `result` (`success`/`failure`)
+
+- **Seafile**:
+  - `transcription_seafile_saves_total` — Saves to users' Seafile libraries by `trigger` (`auto`/`manual`) and `result` (`ok`/`failed`); all four series are seeded when `ENABLE_SEAFILE=true`
 
 - **Invitations**:
   - `transcription_invitations_created_total` — Invitations created

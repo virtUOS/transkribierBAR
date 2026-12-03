@@ -5,7 +5,8 @@
  * extensions on local imports, erasable TypeScript only.
  *
  * Output contract, filled in by the backend when it serves the pages:
- * - every `{{key}}` becomes `__TW_SETTING_key__`; the masthead has `__TW_SETTING_app_version__`;
+ * - every `{{key}}`, in the markdown and in the TOC labels, becomes `__TW_SETTING_key__`; the masthead
+ *   has `__TW_SETTING_app_version__`;
  * - gated blocks are wrapped in `<!--tw-feature:X-->…<!--/tw-feature:X-->`, never nested; `contact`
  *   wraps every sentence with the contact address (masthead note, footer, about section);
  * - the privacy shell has `__TW_PRIVACY_NOTICE__`, `__TW_NOTICE_LANG__` and `__TW_NOTICE_FALLBACK__`
@@ -109,7 +110,7 @@ const GROUPS: readonly { id: GroupId; sections: readonly HelpSectionId[] }[] = [
   { id: 'overview', sections: ['about', 'getting-started', 'archive'] },
   { id: 'transcribe', sections: ['upload', 'record', 'transcription-settings', 'subtitle-editor', 'speaker-mapping', 'format-viewer'] },
   { id: 'ai', sections: ['analysis', 'translation', 'refinement'] },
-  { id: 'more', sections: ['presets', 'bundles', 'api-access'] },
+  { id: 'more', sections: ['presets', 'bundles', 'api-access', 'seafile'] },
 ]
 
 /** Relative links from one page; `root` leads to `/handbuch/`. */
@@ -405,7 +406,7 @@ export function renderGuidePage(input: GuidePageInput): string {
   const toc = groups.map((g) => {
     const first = g.items[0].feature
     const shared = g.items.every((s) => s.feature === first) ? first : undefined
-    const items = g.items.map((s) => gated(s.feature, `<li><a href="#${s.id}">${esc(s.tocLabel)}</a></li>`))
+    const items = g.items.map((s) => gated(s.feature, `<li><a href="#${s.id}">${esc(toSentinels(s.tocLabel))}</a></li>`))
     return `${gated(shared, `<p class="grp">${esc(t.groups[g.id])}</p>`)}\n<ol>\n${items.join('\n')}\n</ol>`
   })
 

@@ -1,7 +1,7 @@
 /**
  * Single source of truth for help drawer sections.
  * - `sections` is the ordered list rendered in the sidebar.
- * - `viewToSection` maps the app's current view to its default help section.
+ * - `viewToSection` maps the app's current view to its default help sections, the first visible one wins.
  * - `loadContent(id, lang)` returns the raw markdown string for a section + language,
  *   or null if the file doesn't exist (e.g., en/de drift).
  * - `assetUrls` maps source asset paths to Vite-resolved URLs used by the markdown renderer.
@@ -27,6 +27,7 @@ export function visibleSections(config: ConfigResponse | null): readonly HelpSec
   return sections.filter((s) => {
     if (s.feature === 'llm') return !!config?.llm_available
     if (s.feature === 'api_tokens') return !!config?.api_tokens_enabled
+    if (s.feature === 'seafile') return !!config?.seafile_enabled
     return true
   })
 }
@@ -40,16 +41,18 @@ export function settingValues(config: ConfigResponse | null, lang: 'de' | 'en'):
   if (config.archive_expiry_hours != null) values.archive_retention_days = formatDays(config.archive_expiry_hours, lang)
   if (config.default_model) values.default_model = config.default_model
   if (config.api_token_default_expiry_days != null) values.api_token_expiry_days = String(config.api_token_default_expiry_days)
+  if (config.seafile_name) values.seafile_name = config.seafile_name
   return values
 }
 
-export const viewToSection: Record<AppView, HelpSectionId> = {
-  archive: 'getting-started',
-  upload: 'upload',
-  record: 'record',
-  detail: 'subtitle-editor',
-  presets: 'presets',
-  settings: 'api-access',
+export const viewToSection: Record<AppView, readonly HelpSectionId[]> = {
+  archive: ['getting-started'],
+  upload: ['upload'],
+  record: ['record'],
+  detail: ['subtitle-editor'],
+  presets: ['presets'],
+  // Each settings section shows only with its feature.
+  settings: ['api-access', 'seafile'],
 }
 
 // Vite glob: load every en/*.md and de/*.md as a raw string at build time.

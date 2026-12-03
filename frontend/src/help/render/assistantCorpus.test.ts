@@ -1,5 +1,12 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { buildAssistantCorpus } from './assistantCorpus.ts'
+import { sections } from '../sectionList.ts'
+
+const helpDir = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 describe('buildAssistantCorpus', () => {
   it('keeps section order and separates sections with a rule', () => {
@@ -49,5 +56,22 @@ describe('buildAssistantCorpus', () => {
     expect(out.match(/tw-feature:contact/g)).toHaveLength(2)
     const gated = out.slice(out.indexOf('<!--tw-feature:llm-->'))
     expect(gated).not.toContain('tw-feature:contact')
+  })
+
+  it('wraps the Seafile section of the real manual in its feature markers', () => {
+    for (const lang of ['de', 'en'] as const) {
+      const out = buildAssistantCorpus(sections.map((s) => ({
+        id: s.id,
+        markdown: readFileSync(join(helpDir, lang, s.filename), 'utf8'),
+        feature: s.feature,
+      })))
+      const start = out.indexOf('<!--tw-feature:seafile-->')
+      const end = out.indexOf('<!--/tw-feature:seafile-->')
+      expect(start, lang).toBeGreaterThan(-1)
+      expect(end, lang).toBeGreaterThan(start)
+      const block = out.slice(start, end)
+      expect(block, lang).toContain('__TW_SETTING_seafile_name__')
+      expect(out.slice(0, start) + out.slice(end), lang).not.toContain('__TW_SETTING_seafile_name__')
+    }
   })
 })

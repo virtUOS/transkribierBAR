@@ -551,7 +551,8 @@
       "format-viewer": "Format Viewer",
       "presets": "Presets",
       "bundles": "Bundles",
-      "api-access": "API Access"
+      "api-access": "API Access",
+      "seafile": "Save to {{seafile_name}}"
     },
     "assistant": {
       "tabManual": "Guide",

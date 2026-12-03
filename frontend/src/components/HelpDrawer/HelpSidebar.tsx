@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useStore } from '../../store'
-import { visibleSections } from './helpSections'
+import { settingValues, visibleSections } from './helpSections'
 import type { HelpSectionId } from './helpSections'
 
 interface HelpSidebarProps {
@@ -9,8 +9,10 @@ interface HelpSidebarProps {
 }
 
 export function HelpSidebar({ activeId, onSelect }: HelpSidebarProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const config = useStore((s) => s.config)
+  // A label may name a per-host value, such as the Seafile name.
+  const labelValues = settingValues(config, i18n.language === 'de' ? 'de' : 'en')
 
   return (
     <nav
@@ -31,7 +33,7 @@ export function HelpSidebar({ activeId, onSelect }: HelpSidebarProps) {
                     : 'text-gray-400 hover:text-gray-200 hover:bg-gray-800/50 border-l-2 border-transparent'
                 }`}
               >
-                {t(`help.sections.${section.id}`)}
+                {t(`help.sections.${section.id}`, labelValues)}
               </button>
             </li>
           )

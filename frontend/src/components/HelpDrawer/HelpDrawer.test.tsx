@@ -89,6 +89,48 @@ describe('HelpDrawer', () => {
   })
 })
 
+describe('HelpDrawer Seafile section', () => {
+  it('hides the Seafile entry when Seafile is off', () => {
+    openHelp(buildConfig({ seafile_enabled: false, seafile_name: '' }))
+    expect(screen.queryByRole('button', { name: /speichern/ })).not.toBeInTheDocument()
+  })
+
+  it('shows the Seafile entry and section under the configured name', () => {
+    openHelp(buildConfig({ seafile_enabled: true, seafile_name: 'MyShare' }), 'seafile')
+    expect(screen.getByRole('button', { name: 'In MyShare speichern' })).toHaveClass('bg-gray-800')
+    expect(screen.getByRole('option', { name: 'In MyShare speichern' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'In MyShare speichern' })).toBeInTheDocument()
+    expect(document.body.textContent).not.toContain('{{')
+  })
+})
+
+describe('HelpDrawer on the settings page', () => {
+  function openOnSettings(config: ConfigResponse) {
+    useStore.setState({ currentView: 'settings' })
+    openHelp(config)
+  }
+
+  it('lands on API access when only API tokens are on', () => {
+    openOnSettings(buildConfig({ api_tokens_enabled: true }))
+    expect(screen.getByRole('button', { name: 'API-Zugriff' })).toHaveClass('bg-gray-800')
+  })
+
+  it('lands on API access when both API tokens and Seafile are on', () => {
+    openOnSettings(buildConfig({ api_tokens_enabled: true, seafile_enabled: true, seafile_name: 'MyShare' }))
+    expect(screen.getByRole('button', { name: 'API-Zugriff' })).toHaveClass('bg-gray-800')
+  })
+
+  it('lands on the Seafile section when only Seafile is on', () => {
+    openOnSettings(buildConfig({ api_tokens_enabled: false, seafile_enabled: true, seafile_name: 'MyShare' }))
+    expect(screen.getByRole('button', { name: 'In MyShare speichern' })).toHaveClass('bg-gray-800')
+  })
+
+  it('falls back to the introduction when neither is on', () => {
+    openOnSettings(buildConfig({ api_tokens_enabled: false, seafile_enabled: false }))
+    expect(screen.getByRole('button', { name: 'Einführung' })).toHaveClass('bg-gray-800')
+  })
+})
+
 describe('HelpDrawer public links', () => {
   it('links each section to the public guide in German', () => {
     openHelp(buildConfig(), 'upload')
@@ -198,6 +240,11 @@ describe('settingValues', () => {
     )
     expect(values.default_model).toBe('large-v3')
     expect(values.api_token_expiry_days).toBe('90')
+  })
+
+  it('passes the Seafile name through, and leaves it out when there is none', () => {
+    expect(settingValues(buildConfig({ seafile_enabled: true, seafile_name: 'MyShare' }), 'de').seafile_name).toBe('MyShare')
+    expect(settingValues(buildConfig({ seafile_enabled: false, seafile_name: '' }), 'de')).not.toHaveProperty('seafile_name')
   })
 
   it('returns an empty object without config', () => {

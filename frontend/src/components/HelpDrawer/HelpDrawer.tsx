@@ -4,7 +4,7 @@ import { useStore } from '../../store'
 import { HelpSidebar } from './HelpSidebar'
 import { HelpContent } from './HelpContent'
 import { AssistantChat } from './AssistantChat'
-import { visibleSections, viewToSection } from './helpSections'
+import { settingValues, visibleSections, viewToSection } from './helpSections'
 import type { HelpSectionId } from './helpSections'
 
 const LEGAL_LINKS = [
@@ -27,6 +27,7 @@ export function HelpDrawer() {
   const assistantEnabled = !!config?.support_assistant_enabled
   const showAssistant = assistantEnabled && helpTab === 'assistant'
   const visible = useMemo(() => visibleSections(config), [config])
+  const labelValues = settingValues(config, i18n.language === 'de' ? 'de' : 'en')
 
   // Compute the section to land on when opening.
   // Because the component unmounts when !open, useState(derivedSection) will
@@ -35,8 +36,8 @@ export function HelpDrawer() {
     if (initialSection && visible.some((s) => s.id === initialSection)) {
       return initialSection as HelpSectionId
     }
-    const fromView = viewToSection[currentView]
-    return fromView && visible.some((s) => s.id === fromView) ? fromView : 'getting-started'
+    const fromView = viewToSection[currentView]?.find((id) => visible.some((s) => s.id === id))
+    return fromView ?? 'getting-started'
   }, [initialSection, currentView, visible])
 
   const [activeId, setActiveId] = useState<HelpSectionId>(derivedSection)
@@ -167,7 +168,7 @@ export function HelpDrawer() {
           >
             {visible.map((section) => (
               <option key={section.id} value={section.id}>
-                {t(`help.sections.${section.id}`)}
+                {t(`help.sections.${section.id}`, labelValues)}
               </option>
             ))}
           </select>

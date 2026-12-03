@@ -35,6 +35,7 @@ def setting_values(lang: Lang) -> dict[str, str]:
         "archive_retention_days": format_days(settings.ARCHIVE_EXPIRY_HOURS, lang),
         "default_model": settings.DEFAULT_WHISPER_MODEL,
         "api_token_expiry_days": str(settings.API_TOKEN_DEFAULT_EXPIRY_DAYS),
+        "seafile_name": settings.SEAFILE_NAME,
         "app_version": os.getenv("APP_VERSION", "dev"),
     }
 
@@ -68,6 +69,7 @@ def guide_features(privacy: bool) -> dict[str, bool]:
     return {
         "llm": bool(settings.LLM_PROVIDER),
         "api_tokens": settings.ENABLE_API_TOKENS,
+        "seafile": settings.ENABLE_SEAFILE,
         "privacy": privacy,
         # Sentences with the contact address are dropped when none is configured.
         "contact": bool(settings.CONTACT_EMAIL),
