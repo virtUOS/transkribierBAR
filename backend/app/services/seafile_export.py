@@ -30,25 +30,53 @@ logger = logging.getLogger(__name__)
 
 MAX_FILES = 50
 MAX_TEXT_BYTES = 20 * 1024 * 1024
+# Seafile refuses names over 255 bytes; the folder name adds a date and maybe " (2)".
+MAX_NAME_BYTES = 200
 ALLOWED_EXTENSIONS = frozenset({"txt", "srt", "vtt", "json", "md"})
 
 _RENDERERS = {"txt": generate_txt, "srt": generate_srt, "vtt": generate_vtt, "json": generate_json}
 
-_UNSAFE = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f-\x9f]')
+# Lone surrogates too: they have no UTF-8 form, so Seafile could not take them.
+_UNSAFE = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f-\x9f\ud800-\udfff]')
 _EMOJI = re.compile("[\U0001f300-\U0001fad6]")
 _SPACES = re.compile(r"\s+")
+_EXTENSION = re.compile(r"\.[A-Za-z0-9]{1,16}$")
+# A shortened file name keeps this many characters of its stem's end, where the
+# names of one save's files differ (`.refined`, `.de`, `_analysis_summary_2`).
+_KEPT_END = 40
+_CUT = "…"
 
 
-def safe_name(name: str, fallback: str = "transcription", max_len: int = 150) -> str:
+def _fit(text: str, max_bytes: int) -> str:
+    """The longest start of `text` whose UTF-8 form fits in `max_bytes`, never half a character."""
+    return text.encode()[:max_bytes].decode(errors="ignore")
+
+
+def _shorten(stem: str, max_bytes: int, keep_end: bool) -> str:
+    if len(stem.encode()) <= max_bytes:
+        return stem
+    if not keep_end:
+        return _fit(stem, max_bytes)
+    end = stem[-_KEPT_END:]
+    head = _fit(stem[:-_KEPT_END], max_bytes - len(end.encode()) - len(_CUT.encode()))
+    return f"{head.rstrip(' .')}{_CUT}{end}"
+
+
+def safe_name(name: str, fallback: str = "transcription", *, keep_extension: bool = False) -> str:
     """A file or folder name Seafile accepts, made from any title or filename.
 
     Dots at both ends go, so `..` cannot survive; a name left empty, or made only
-    of replaced characters, becomes `fallback`.
+    of replaced characters, becomes `fallback`. A name longer than MAX_NAME_BYTES
+    in UTF-8 is shortened. With `keep_extension`, a file name keeps its extension
+    and, when shortened, the start and the end of its stem, cut in the middle.
     """
+    extension = ""
+    if keep_extension and (match := _EXTENSION.search(name)):
+        name, extension = name[: match.start()], match.group()
     cleaned = _EMOJI.sub("", _UNSAFE.sub("_", name))
     cleaned = _SPACES.sub(" ", cleaned).strip(" .")
-    cleaned = cleaned[:max_len].strip(" .")
-    return cleaned if cleaned.strip("_") else fallback
+    cleaned = _shorten(cleaned, MAX_NAME_BYTES - len(extension), keep_extension).strip(" .")
+    return (cleaned if cleaned.strip("_") else fallback) + extension
 
 
 def _stem(filename: str) -> str:
@@ -71,6 +99,7 @@ def check_manual_files(files: Sequence[TextFile]) -> list[TextFile]:
     if len(files) > MAX_FILES:
         raise ValueError("seafile_too_large")
     checked = []
+    names = set()
     total = 0
     for f in files:
         try:
@@ -79,10 +108,12 @@ def check_manual_files(files: Sequence[TextFile]) -> list[TextFile]:
             size = len(f.content.encode())
         except UnicodeEncodeError:
             raise ValueError("seafile_invalid_file") from None
-        name = safe_name(f.name)
+        name = safe_name(f.name, keep_extension=True)
         _, dot, extension = name.rpartition(".")
-        if not dot or extension.lower() not in ALLOWED_EXTENSIONS:
+        # Two names made the same, by replaced characters or a cut, would overwrite each other.
+        if not dot or extension.lower() not in ALLOWED_EXTENSIONS or name in names:
             raise ValueError("seafile_invalid_file")
+        names.add(name)
         total += size
         if total > MAX_TEXT_BYTES:
             raise ValueError("seafile_too_large")
@@ -219,13 +250,16 @@ async def _prepare(transcription_id: str, user_id: str, files: list[TextFile] | 
         mappings = await load_speaker_mappings(db, transcription_id) if files is None else {}
     if files is None:
         utterances = [Utterance(**u) for u in json.loads(row["result_json"] or "[]")]
-        stem = safe_name(_stem(filename))
-        files = [TextFile(f"{stem}.{fmt}", _RENDERERS[fmt](utterances, mappings)) for fmt in conn.formats]
+        # Named as the browser names them for the manual save, so both write the same files.
+        files = [
+            TextFile(safe_name(f"{_stem(filename)}.{fmt}", keep_extension=True), _RENDERERS[fmt](utterances, mappings))
+            for fmt in conn.formats
+        ]
     return _Job(
         token=conn.token,
         folder=folder,
         files=files,
-        recording_name=safe_name(filename),
+        recording_name=safe_name(filename, keep_extension=True),
         recording_path=row["file_path"] if conn.include_audio else None,
     )
 

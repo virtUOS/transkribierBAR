@@ -8,7 +8,7 @@ transkribierBAR löscht nichts in {{seafile_name}}. Wird eine Transkription hier
 
 ## Wohin die Dateien kommen
 
-Jede Transkription erhält einen eigenen Ordner in dem Ordner, den Sie in den Einstellungen wählen, `/transkribierBAR`, wenn Sie nichts ändern. Der Ordner ist nach dem Datum benannt, an dem die Transkription erstellt wurde, und nach ihrem Titel, zum Beispiel `/transkribierBAR/2026-12-03 Teambesprechung`. Ohne Titel wird der Dateiname ohne Endung verwendet. Zeichen wie `/` oder `:` werden zu `_`. Fehlende Ordner werden angelegt; ein Ordner, den es schon gibt, wird verwendet.
+Jede Transkription erhält einen eigenen Ordner in dem Ordner, den Sie in den Einstellungen wählen, `/transkribierBAR`, wenn Sie nichts ändern. Der Ordner ist nach dem Datum benannt, an dem die Transkription erstellt wurde, und nach ihrem Titel, zum Beispiel `/transkribierBAR/2026-12-03 Teambesprechung`. Ohne Titel wird der Dateiname ohne Endung verwendet. Zeichen wie `/` oder `:` werden zu `_`, und sehr lange Namen werden gekürzt. Fehlende Ordner werden angelegt; ein Ordner, den es schon gibt, wird verwendet.
 
 Der Ordner wird beim ersten Speichern festgelegt. Spätere Speichervorgänge derselben Transkription gehen in denselben Ordner, auch wenn Sie die Transkription umbenannt haben.
 

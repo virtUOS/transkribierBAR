@@ -26,6 +26,7 @@ from app.routers import seafile as seafile_router
 from app.services import seafile_export, seafile_store
 from app.services.seafile_export import (
     MAX_FILES,
+    MAX_NAME_BYTES,
     TextFile,
     check_manual_files,
     mark_interrupted_saves,
@@ -223,10 +224,63 @@ def test_safe_name_drops_emoji_and_dots():
     assert safe_name("a..b.txt") == "a..b.txt"
 
 
+def _fits(name: str) -> bool:
+    return len(name.encode()) <= MAX_NAME_BYTES
+
+
 def test_safe_name_cuts_long_names():
-    assert safe_name("x" * 300) == "x" * 150
-    assert safe_name("y" * 149 + " z") == "y" * 149
-    assert safe_name("abcdef", max_len=3) == "abc"
+    assert MAX_NAME_BYTES == 200  # Seafile refuses names over 255 bytes
+    assert safe_name("x" * 300) == "x" * 200
+    assert safe_name("y" * 199 + " z") == "y" * 199
+    assert safe_name("short.mp3", keep_extension=True) == "short.mp3"
+
+
+@pytest.mark.parametrize("extension", [".md", ".refined.json", ".mp3"])
+def test_safe_name_keeps_the_extension_and_the_end_of_a_long_file_name(extension):
+    stem = "Interview " + "x" * 290
+    name = safe_name(stem + extension, keep_extension=True)
+    assert _fits(name)
+    assert name.startswith("Interview xxx")
+    assert name.endswith("xxx" + extension)
+    assert "…" in name
+
+
+def test_safe_name_counts_bytes_not_characters():
+    for title in ("會議記錄" * 75, "Встреча " * 40, "ü" * 300):
+        assert _fits(safe_name(title))
+        name = safe_name(title + ".txt", keep_extension=True)
+        assert _fits(name)
+        assert name.endswith(".txt")
+        name.encode()  # a cut never splits a character
+    folder = transcription_folder("/b", "2026-12-03 10:11:12", "會議" * 150, "t.mp3")
+    assert len(folder.rsplit("/", 1)[1].encode()) < 255
+
+
+def test_shortened_names_of_one_save_stay_apart():
+    """The browser's names share the file name and differ at its end: shortening must not merge them."""
+    base = "Lecture recording " + "z" * 282
+    names = [
+        f"{base}.txt",
+        f"{base}.refined.txt",
+        f"{base}.de.txt",
+        f"{base}_analysis_summary.md",
+        f"{base}_analysis_summary_2.md",
+        f"{base}_analysis_protocol.md",
+    ]
+    checked = [f.name for f in check_manual_files([TextFile(n, "x") for n in names])]
+    assert len(set(checked)) == len(names)
+    assert all(_fits(n) for n in checked)
+    for name, kept in zip(names, checked, strict=True):
+        assert kept.startswith("Lecture recording zzz")
+        assert kept.endswith(name[-30:])
+
+
+def test_names_that_become_the_same_are_refused():
+    with pytest.raises(ValueError, match="seafile_invalid_file"):
+        check_manual_files([TextFile("a/b.txt", "1"), TextFile("a_b.txt", "2")])
+    long = "a" * 170 + "{}" + "b" * 100 + ".txt"  # they differ only where the cut takes characters out
+    with pytest.raises(ValueError, match="seafile_invalid_file"):
+        check_manual_files([TextFile(long.format("1"), "1"), TextFile(long.format("2"), "2")])
 
 
 def test_safe_name_falls_back():
@@ -248,6 +302,8 @@ def test_transcription_folder_uses_title_then_file_stem():
 def test_check_manual_files_sanitizes_names():
     files = check_manual_files([TextFile("a/b.TXT", "x"), TextFile("talk_analysis_summary.md", "# S")])
     assert [f.name for f in files] == ["a_b.TXT", "talk_analysis_summary.md"]
+    # A file name with nothing left before its extension gets the name the automatic copy uses.
+    assert [f.name for f in check_manual_files([TextFile("🎙.txt", "")])] == ["transcription.txt"]
 
 
 @pytest.mark.parametrize(
@@ -255,7 +311,7 @@ def test_check_manual_files_sanitizes_names():
     [
         ([TextFile("x.exe", "")], "seafile_invalid_file"),
         ([TextFile("noextension", "")], "seafile_invalid_file"),
-        ([TextFile("🎙.txt", "")], "seafile_invalid_file"),
+        ([TextFile("🎙", "")], "seafile_invalid_file"),
         # Lone surrogates: JS strings can hold them, JSON.stringify escapes them and pydantic accepts them.
         ([TextFile("talk\ud800.txt", "")], "seafile_invalid_file"),
         ([TextFile("talk.txt", "split emoji \ud83c")], "seafile_invalid_file"),
@@ -557,6 +613,38 @@ async def test_manual_save_uploads_posted_files_into_the_same_folder(recording):
     row = await _export()
     assert row["trigger"] == "manual"
     assert _saves("manual", "ok") == before + 1
+
+
+@pytest.mark.asyncio
+async def test_long_file_name_is_saved_shortened_with_its_extensions(tmp_path):
+    original = "Lecture recording " + "w" * 282 + ".mp3"
+    path = tmp_path / "upload.mp3"
+    path.write_bytes(b"ID3-recording")
+    await _seed(filename=original, file_path=str(path), title="Long")
+    await _connect(formats=("txt",))
+    base = original.removesuffix(".mp3")  # as the browser names the files
+    files = [
+        {"name": f"{base}.txt", "content": "edited"},
+        {"name": f"{base}.refined.txt", "content": "refined"},
+        {"name": f"{base}_analysis_summary.md", "content": "# Summary"},
+    ]
+    with respx.mock() as m:
+        fake = FakeSeafile().install(m)
+        schedule_auto_save("t1")
+        await _drain()
+        auto = list(fake.uploads)
+        async with _client() as c:
+            r = await c.post("/api/seafile/transcriptions/t1/save", json={"files": files}, headers=ALICE)
+            await _drain()
+    assert r.status_code == 202
+    assert (await _export())["status"] == "saved"
+    folder = "/transkribierBAR/2026-12-03 Long"
+    names = [p.removeprefix(folder + "/") for p in fake.uploads]
+    assert all(len(n.encode()) <= MAX_NAME_BYTES for n in names)
+    assert [n.rsplit("w", 1)[1] for n in names] == [".txt", ".mp3", ".txt", ".refined.txt", "_analysis_summary.md"]
+    # The automatic copy and the button write the transcript under the same name.
+    assert auto[0] == fake.uploads[2]
+    assert len(fake.files) == 4
 
 
 @pytest.mark.asyncio
