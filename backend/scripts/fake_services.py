@@ -7,6 +7,10 @@ One process serves both:
 Answers are canned and deterministic; nothing is transcribed or generated. Start with:
   python -m scripts.fake_services --port 8880
 
+A third part fakes a Seafile server (Seahub's via-repo-token API) with one in-memory
+library per token: a token starting with "fake-rw-" gets read-write, "fake-ro-" read-only,
+any other token is refused with 401. GET /_fake/seafile/{token} shows what a library holds.
+
 An initial prompt containing "fake:fail" makes the ASR job fail, so the failure
 path can be exercised from the UI. GET /_fake/requests lists what was received.
 """
@@ -17,7 +21,7 @@ import re
 import uuid
 
 import uvicorn
-from fastapi import FastAPI, Form, HTTPException, Request, Response, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Query, Request, Response, UploadFile
 
 app = FastAPI(title="Fake ASR/LLM services")
 
@@ -165,6 +169,101 @@ async def chat_completions(request: Request):
             "total_tokens": (len(user) + len(content)) // 4,
         },
     }
+
+
+# --- Seafile -----------------------------------------------------------------
+
+libraries: dict[str, dict] = {}  # token -> {"dirs": set of paths, "files": {path: size}}
+upload_links: dict[str, str] = {}  # link id -> token
+_SEAFILE_API = "/api/v2.1/via-repo-token"
+
+
+def _library(request: Request) -> tuple[str, dict]:
+    """The library of the request's token; 401 for a token the fake does not know."""
+    header = request.headers.get("authorization", "")
+    token = header.removeprefix("Token ") if header.startswith("Token ") else ""
+    return token, _library_of(token)
+
+
+def _library_of(token: str) -> dict:
+    if not token.startswith(("fake-rw-", "fake-ro-")):
+        raise HTTPException(401)
+    return libraries.setdefault(token, {"dirs": {"/"}, "files": {}})
+
+
+def _writable(token: str) -> None:
+    if not token.startswith("fake-rw-"):
+        raise HTTPException(403)
+
+
+def _parent(path: str) -> str:
+    return path.rsplit("/", 1)[0] or "/"
+
+
+@app.get(f"{_SEAFILE_API}/repo-info/")
+async def seafile_repo_info(request: Request):
+    token, _ = _library(request)
+    return {"repo_id": f"repo-{token}", "repo_name": f"Library of {token}"}
+
+
+@app.get(f"{_SEAFILE_API}/dir/")
+async def seafile_list(request: Request, path: str = Query()):
+    token, library = _library(request)
+    if path not in library["dirs"]:
+        raise HTTPException(404)
+    prefix = path.rstrip("/") + "/"
+    dirents = [
+        {"name": p.removeprefix(prefix), "type": kind}
+        for kind, paths in (("dir", library["dirs"]), ("file", library["files"]))
+        for p in paths
+        if p.startswith(prefix) and "/" not in p.removeprefix(prefix) and p != path
+    ]
+    return {"user_perm": "rw" if token.startswith("fake-rw-") else "r", "dirent_list": dirents}
+
+
+@app.post(f"{_SEAFILE_API}/dir/")
+async def seafile_mkdir(request: Request, path: str = Query(), operation: str = Form()):
+    token, library = _library(request)
+    _writable(token)
+    if operation != "mkdir" or _parent(path) not in library["dirs"]:
+        raise HTTPException(404)
+    # Seahub never refuses an existing name: it creates "name (1)" instead.
+    created, n = path, 0
+    while created in library["dirs"] or created in library["files"]:
+        n += 1
+        created = f"{path} ({n})"
+    library["dirs"].add(created)
+    return {"name": created.rsplit("/", 1)[1], "type": "dir"}
+
+
+@app.get(f"{_SEAFILE_API}/upload-link/")
+async def seafile_upload_link(request: Request, path: str = Query(), replace: str = Query("0")):
+    token, library = _library(request)
+    _writable(token)
+    if path not in library["dirs"]:
+        raise HTTPException(404)
+    link_id = uuid.uuid4().hex
+    upload_links[link_id] = token
+    return f"{str(request.base_url).rstrip('/')}/seafhttp/upload-api/{link_id}?replace={replace}"
+
+
+@app.post("/seafhttp/upload-api/{link_id}")
+async def seafile_upload(link_id: str, file: UploadFile, parent_dir: str = Form()):
+    # The link carries the authorization, as in Seafile: no Authorization header here.
+    token = upload_links.get(link_id)
+    if token is None:
+        raise HTTPException(403)
+    library = _library_of(token)
+    if parent_dir not in library["dirs"]:
+        raise HTTPException(400)
+    library["files"][f"{parent_dir.rstrip('/')}/{file.filename}"] = len(await file.read())
+    return [{"name": file.filename}]
+
+
+@app.get("/_fake/seafile/{token}")
+async def seafile_state(token: str):
+    library = _library_of(token)
+    return {"dirs": sorted(library["dirs"]), "files": library["files"]}
 
 
 @app.get("/_fake/requests")

@@ -11,6 +11,8 @@ import { API_PORT, FAKE_PORT, backendDir, python } from './ports.ts'
 
 const tempDir = mkdtempSync(join(tmpdir(), 'transkribierbar-e2e-'))
 const fakeUrl = `http://127.0.0.1:${FAKE_PORT}`
+// A Fernet key that only encrypts the fake library tokens of these tests. Never use it elsewhere.
+const SEAFILE_TOKEN_KEY = 'PUND9_gM-7S7s-gHOV5D9exlR5RiX39KcE6GF6vUH9Y='
 const children: ChildProcess[] = []
 
 function start(args: string[], env: NodeJS.ProcessEnv): ChildProcess {
@@ -89,6 +91,10 @@ start(['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(
   LLM_BASE_URL: `${fakeUrl}/v1`,
   ENABLE_API_TOKENS: 'true',
   ENABLE_METRICS: 'true',
+  ENABLE_SEAFILE: 'true',
+  SEAFILE_URL: fakeUrl,
+  SEAFILE_NAME: 'MyShare',
+  SEAFILE_TOKEN_KEY,
   INVITATION_MODE: 'false',
   CONTACT_EMAIL: 'help@example.org',
   SMTP_HOST: '',
