@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse, Response
 
@@ -49,6 +51,11 @@ _MESSAGES = {
 }
 
 
+# A library token is hex; this only keeps out what cannot go into a header, such as a
+# zero-width space or a line break pasted with it.
+_TOKEN = re.compile(r"[!-~]+")
+
+
 def seafile_error_response(err: SeafileError) -> JSONResponse:
     """A coded error for a failed Seafile call; never 401/403, which make the frontend reload."""
     return JSONResponse(
@@ -89,10 +96,14 @@ async def put_seafile_connection(body: SeafileConnectionRequest, user: UserInfo 
     except ValueError:
         return _coded(422, "The folder is not a valid library path.", "seafile_invalid_folder")
     options = {"formats": body.formats, "include_audio": body.include_audio, "auto_save": body.auto_save}
+    token = body.token.strip() if body.token else None
+    if token is not None and not _TOKEN.fullmatch(token):
+        # Never pydantic's 422, whose body repeats the input.
+        return _coded(422, _MESSAGES["unauthorized"], "seafile_unauthorized")
     try:
         async with get_db() as db:
-            if body.token:
-                async with SeafileClient(settings.SEAFILE_URL, body.token) as client:
+            if token:
+                async with SeafileClient(settings.SEAFILE_URL, token) as client:
                     info = await client.library_info()
                     if info.permission != "rw":
                         return _coded(422, _MESSAGES["read_only"], "seafile_read_only")
@@ -101,7 +112,7 @@ async def put_seafile_connection(body: SeafileConnectionRequest, user: UserInfo 
                 await save_connection(
                     db,
                     user.id,
-                    token=body.token,
+                    token=token,
                     repo_id=info.repo_id,
                     repo_name=info.repo_name,
                     folder=folder,

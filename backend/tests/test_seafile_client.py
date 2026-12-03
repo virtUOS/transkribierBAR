@@ -170,3 +170,16 @@ async def test_upload_file_streams_from_disk(tmp_path):
             await c.upload_file("/f", "rec.bin", str(p))
     assert b'filename="rec.bin"' in up.calls.last.request.content
     assert b"\x01\x02\x03" in up.calls.last.request.content
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("token", ["tok\u200bsecret", "tök-secret"])
+async def test_a_token_that_cannot_be_sent_fails_without_showing_it(token):
+    with respx.mock(assert_all_called=False) as m:
+        m.get(f"{API}/repo-info/").respond(json={"repo_id": "r1", "repo_name": "Audio"})
+        async with SeafileClient(BASE, token) as c:
+            with pytest.raises(SeafileError) as caught:
+                await c.library_info()
+    assert caught.value.code == "failed"
+    assert "secret" not in str(caught.value)
+    assert caught.value.__cause__ is None

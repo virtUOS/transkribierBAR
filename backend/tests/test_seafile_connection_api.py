@@ -107,6 +107,38 @@ async def test_invalid_token_is_422_not_401():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "token",
+    ["tok\u200bsecret", "tok\nsecret", "tok secret", "tök-secret", "tok\x00secret", "   "],
+)
+async def test_token_with_a_stray_character_is_refused_without_calling_seafile(token, caplog):
+    with respx.mock(assert_all_called=False) as m:
+        library = _mock_library(m)
+        async with _client() as c:
+            r = await _connect(c, token=token)
+            got = await c.get("/api/seafile/connection", headers=ALICE)
+        assert not m.calls
+    assert r.status_code == 422
+    assert r.json()["code"] == "seafile_unauthorized"
+    assert "secret" not in r.text
+    assert "secret" not in caplog.text
+    assert library.call_count == 0
+    assert got.json()["connected"] is False
+
+
+@pytest.mark.asyncio
+async def test_token_is_trimmed():
+    with respx.mock() as m:
+        _mock_library(m)
+        async with _client() as c:
+            r = await _connect(c, token=f"  {TOKEN}\n")
+        assert m.calls.last.request.headers["Authorization"] == f"Token {TOKEN}"
+    assert r.status_code == 200
+    async with get_db() as db:
+        assert (await seafile_store.get_connection(db, "alice")).token == TOKEN
+
+
+@pytest.mark.asyncio
 async def test_seafile_down_is_502():
     with respx.mock() as m:
         m.get(f"{API}/repo-info/").mock(side_effect=httpx.ConnectError("boom"))

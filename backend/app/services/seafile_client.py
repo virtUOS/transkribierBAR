@@ -84,6 +84,10 @@ class SeafileClient:
         except httpx.HTTPError:
             # Not chained: the exception text could carry request details.
             raise SeafileError("unreachable") from None
+        except UnicodeError:
+            # A header or URL that cannot be encoded (say, a token with a stray character);
+            # not chained either, since the error holds the whole string.
+            raise SeafileError("failed") from None
         if response.status_code >= 300:
             raise SeafileError(_map_status(response.status_code, write=write), response.status_code)
         return response
