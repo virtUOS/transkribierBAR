@@ -9,8 +9,10 @@ os.environ.setdefault("DEFAULT_WHISPER_MODEL", "base")
 
 import asyncio
 import tempfile
+
 import pytest
 import pytest_asyncio
+
 from app.database import init_db
 
 

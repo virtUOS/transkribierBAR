@@ -1,7 +1,7 @@
 import hashlib
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from aiosqlite import Connection
 
@@ -29,7 +29,7 @@ class InvitationAlreadyAcceptedError(Exception):
 
 
 def _now_str() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _hash_token(raw: str) -> str:
@@ -54,7 +54,7 @@ async def create_invitation(
     created_by, accepted_at (None).
     """
     email_norm = _normalize_email(email)
-    now_dt = datetime.now(timezone.utc)
+    now_dt = datetime.now(UTC)
     now = now_dt.strftime("%Y-%m-%d %H:%M:%S")
     expires_at = (now_dt + timedelta(days=settings.INVITATION_EXPIRY_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -194,7 +194,7 @@ async def expire_pending_invitations(db: Connection) -> int:
 
 async def cleanup_old_invitations(db: Connection) -> int:
     """Hard-delete terminal rows (expired|revoked|accepted) older than 30 days."""
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
+    cutoff = (datetime.now(UTC) - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
     cursor = await db.execute(
         """
         DELETE FROM invitations

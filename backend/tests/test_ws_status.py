@@ -3,7 +3,7 @@
 import asyncio
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -203,7 +203,7 @@ def test_title_wait_ends_when_the_attempt_ends_without_a_title(fast_title_wait):
 def test_late_client_waits_only_for_what_is_left_of_the_cap(fast_title_wait):
     """The cap counts from completion, not from when this client connected."""
     user_id, transcription_id = str(uuid.uuid4()), str(uuid.uuid4())
-    completed_at = (datetime.now(timezone.utc) - timedelta(seconds=60)).isoformat()
+    completed_at = (datetime.now(UTC) - timedelta(seconds=60)).isoformat()
     with TestClient(app) as client:
         asyncio.run(
             _seed(

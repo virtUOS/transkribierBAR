@@ -2,8 +2,9 @@ import os
 import time
 from contextlib import asynccontextmanager
 
-from prometheus_client import Counter, Histogram, Gauge, Info, generate_latest, CONTENT_TYPE_LATEST
 from fastapi import HTTPException, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, Info, generate_latest
+
 from app.config import settings
 
 CONTENT_TYPE = CONTENT_TYPE_LATEST

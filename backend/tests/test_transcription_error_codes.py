@@ -4,10 +4,11 @@ The message is English and API clients may rely on it, so it stays as it is;
 the web interface translates the known codes instead.
 """
 
+from unittest.mock import AsyncMock, patch
+
 import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch
 
 from app.config import settings
 from app.database import get_db

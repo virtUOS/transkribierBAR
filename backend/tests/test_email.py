@@ -4,11 +4,11 @@ import smtplib
 import socket
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
-from unittest.mock import MagicMock, patch
 
 from app.services.email import (
     EmailConfigError,
@@ -127,7 +127,7 @@ def test_mail_is_ascii_on_the_wire_and_reads_back():
     subject, body = build_expiry_message(
         name="Größe",
         prefix="tw_abcdefgh1",
-        expires_at=datetime(2027, 1, 15, 10, 30, tzinfo=timezone.utc),
+        expires_at=datetime(2027, 1, 15, 10, 30, tzinfo=UTC),
         days=3,
         app_url="https://app.example.com",
     )

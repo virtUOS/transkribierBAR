@@ -1,7 +1,9 @@
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
-from app.services.asr.murmurai import MurmurAIBackend
+
 from app.services.asr.base import TranscriptionSettings
+from app.services.asr.murmurai import MurmurAIBackend
 
 
 @pytest.mark.asyncio

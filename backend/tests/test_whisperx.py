@@ -230,6 +230,7 @@ async def test_submit_cancelled_leaves_no_status(backend, audio):
     """A delete mid-request cancels submit(); the job's in-memory status must not linger."""
     import asyncio
     from unittest.mock import patch
+
     from app.services.asr import whisperx as module
 
     started = asyncio.Event()

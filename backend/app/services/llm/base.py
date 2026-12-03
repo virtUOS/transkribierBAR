@@ -7,29 +7,29 @@ from collections.abc import AsyncIterator
 from app.config import settings
 from app.metrics import inc, refinement_failed_chunks_total
 from app.models import (
-    SummaryResult,
-    SummaryChapter,
-    ProtocolResult,
-    ProtocolKeyPoint,
-    ProtocolDecision,
-    ProtocolActionItem,
     LLMRefinementResponse,
+    ProtocolActionItem,
+    ProtocolDecision,
+    ProtocolKeyPoint,
+    ProtocolResult,
+    SummaryChapter,
+    SummaryResult,
     Utterance,
 )
 from app.services.llm.prompt import (
-    build_system_prompt,
-    build_user_prompt,
-    chunk_transcript,
+    PROTOCOL_CONSOLIDATION_PROMPT,
+    PROTOCOL_SCHEMA,
+    REFINEMENT_OUTPUT_TOKEN_CAP,
+    _language_name,
     build_consolidation_prompt,
     build_protocol_system_prompt,
     build_protocol_user_prompt,
-    PROTOCOL_CONSOLIDATION_PROMPT,
-    PROTOCOL_SCHEMA,
     build_refinement_system_prompt,
-    REFINEMENT_OUTPUT_TOKEN_CAP,
-    chunk_utterances_for_refinement,
+    build_system_prompt,
+    build_user_prompt,
     chunk_ranges,
-    _language_name,
+    chunk_transcript,
+    chunk_utterances_for_refinement,
 )
 from app.services.speaker_labels import with_speakers_from
 

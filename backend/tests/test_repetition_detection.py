@@ -32,6 +32,7 @@ def provider(monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "test-model")
     monkeypatch.setenv("LLM_BASE_URL", "https://example.invalid/v1")
     import importlib
+
     from app import config
 
     importlib.reload(config)

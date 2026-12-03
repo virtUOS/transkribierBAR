@@ -1,7 +1,7 @@
 def test_invitation_metrics_defined():
     from app.metrics import (
-        invitations_created_total,
         invitations_accepted_total,
+        invitations_created_total,
         invitations_expired_total,
         invitations_revoked_total,
     )

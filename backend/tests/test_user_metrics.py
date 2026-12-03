@@ -1,6 +1,6 @@
-import pytest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
+import pytest
 from prometheus_client import REGISTRY
 
 from app.database import get_db
@@ -21,7 +21,7 @@ def _g(name: str, **labels) -> float:
 async def test_refresh_user_gauges_counts_users_and_recent_cohorts():
     # Arrange: insert 5 users with first_seen spread across recency buckets,
     # and 4 transcription rows (3 distinct users + 1 NULL user_id).
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     fixtures = [
         ("u_today", "today@example.com", _fmt(now)),
         ("u_5d", "fivedays@example.com", _fmt(now - timedelta(days=5))),

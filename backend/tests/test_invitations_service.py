@@ -1,19 +1,22 @@
 import asyncio
+from datetime import UTC
+
 import pytest
+
 from app.database import get_db
 from app.services.invitations import (
-    create_invitation,
     DuplicatePendingInvitationError,
-    list_invitations,
-    revoke_invitation,
-    resolve_invitation_token,
-    accept_invitation,
-    expire_pending_invitations,
-    cleanup_old_invitations,
-    InvitationNotFoundError,
-    InvitationExpiredError,
-    InvitationRevokedError,
     InvitationAlreadyAcceptedError,
+    InvitationExpiredError,
+    InvitationNotFoundError,
+    InvitationRevokedError,
+    accept_invitation,
+    cleanup_old_invitations,
+    create_invitation,
+    expire_pending_invitations,
+    list_invitations,
+    resolve_invitation_token,
+    revoke_invitation,
 )
 
 
@@ -93,11 +96,11 @@ async def test_resolve_invitation_token_returns_row_when_pending():
 
 @pytest.mark.asyncio
 async def test_resolve_invitation_token_raises_for_expired():
-    from datetime import datetime, timezone, timedelta
+    from datetime import datetime, timedelta
 
     async with get_db() as db:
         inv = await create_invitation(db, email="e@example.com", created_by="admin@example.com")
-        past = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
+        past = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute("UPDATE invitations SET expires_at = ? WHERE id = ?", (past, inv["id"]))
         await db.commit()
         with pytest.raises(InvitationExpiredError):
@@ -131,11 +134,11 @@ async def test_accept_invitation_marks_accepted_and_blocks_reuse():
 
 @pytest.mark.asyncio
 async def test_expire_pending_invitations_transitions_stale_rows():
-    from datetime import datetime, timezone, timedelta
+    from datetime import datetime, timedelta
 
     async with get_db() as db:
         inv = await create_invitation(db, email="ex@example.com", created_by="admin@example.com")
-        past = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
+        past = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute("UPDATE invitations SET expires_at = ? WHERE id = ?", (past, inv["id"]))
         await db.commit()
         changed = await expire_pending_invitations(db)
@@ -147,12 +150,12 @@ async def test_expire_pending_invitations_transitions_stale_rows():
 
 @pytest.mark.asyncio
 async def test_cleanup_old_invitations_deletes_30_day_terminal_rows():
-    from datetime import datetime, timezone, timedelta
+    from datetime import datetime, timedelta
 
     async with get_db() as db:
         inv = await create_invitation(db, email="old@example.com", created_by="admin@example.com")
         await revoke_invitation(db, invitation_id=inv["id"])
-        long_ago = (datetime.now(timezone.utc) - timedelta(days=45)).strftime("%Y-%m-%d %H:%M:%S")
+        long_ago = (datetime.now(UTC) - timedelta(days=45)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute("UPDATE invitations SET created_at = ? WHERE id = ?", (long_ago, inv["id"]))
         await db.commit()
         deleted = await cleanup_old_invitations(db)

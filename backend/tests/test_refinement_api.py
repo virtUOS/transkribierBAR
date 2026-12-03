@@ -1,10 +1,12 @@
 import json
+from unittest.mock import AsyncMock, patch
+
 import pytest
-from unittest.mock import patch, AsyncMock
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
+
+from app.database import get_db
 from app.main import app
 from app.models import LLMRefinementResponse, Utterance
-from app.database import get_db
 
 
 @pytest.mark.asyncio

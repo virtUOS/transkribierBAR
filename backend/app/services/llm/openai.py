@@ -8,7 +8,6 @@ from app.metrics import track_llm_tokens
 from app.services.llm.base import LLMProvider, OutputLimitExceeded, reject_schema_echo
 from app.services.llm.prompt import REFINEMENT_CONSOLIDATION_PROMPT
 
-
 # Pattern bounds for vLLM's repetition detector. The whitespace loop repeats a
 # 1-3 token pattern; legitimate JSON never repeats any pattern of up to eight
 # tokens thirty times in a row, so this trips only on a runaway, and does so

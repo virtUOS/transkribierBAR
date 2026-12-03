@@ -4,63 +4,67 @@ import logging
 import time
 import traceback
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.concurrency import run_in_threadpool
+
 from app.config import settings
+from app.database import get_db
 from app.dependencies import get_current_user
+from app.metrics import (
+    active_transcriptions,
+    api_token_auth_total,
+    auth_failures_total,
+    deletions_total,
+    diarization_speakers_total,
+    downloads_total,
+    edits_saved_total,
+    errors_total,
+    gauge_dec,
+    gauge_inc,
+    inc,
+    measure_llm_operation,
+    observe,
+    speaker_renames_total,
+    transcription_audio_duration_seconds,
+    transcription_duration_seconds,
+    transcription_queue_depth,
+    transcription_queue_wait_seconds,
+    transcription_realtime_factor,
+    transcriptions_total,
+    websocket_connections_active,
+    websocket_connections_total,
+    websocket_disconnects_total,
+    websocket_messages_sent_total,
+)
+from app.models import (
+    PromptBudget,
+    PromptBudgetRequest,
+    SpeakerMappingRequest,
+    TitleRequest,
+    TranscriptionListItem,
+    TranscriptionStatus,
+    TranscriptionUpdateRequest,
+    UserInfo,
+    Utterance,
+)
+from app.models import (
+    TranscriptionSettings as TranscriptionSettingsModel,
+)
 from app.router_helpers import (
     ensure_transcription_owned,
     load_speaker_mappings,
     prompt_too_long_response,
     resolve_whisper_model,
 )
-from app.models import (
-    UserInfo,
-    TranscriptionSettings as TranscriptionSettingsModel,
-    TranscriptionStatus,
-    TranscriptionListItem,
-    Utterance,
-    SpeakerMappingRequest,
-    TitleRequest,
-    TranscriptionUpdateRequest,
-    PromptBudgetRequest,
-    PromptBudget,
-)
-from app.database import get_db
-from app.services.asr import get_asr_backend
 from app.services.api_tokens import resolve_token
+from app.services.asr import get_asr_backend
 from app.services.asr.base import TranscriptionSettings, asr_semaphore
 from app.services.audio import ensure_clean_asr_copy, get_media_duration
-from app.services.formats import generate_srt, generate_vtt, generate_txt
+from app.services.formats import generate_srt, generate_txt, generate_vtt
 from app.services.prompt_budget import PROMPT_TOKEN_LIMIT, prompt_tokens
-from app.metrics import (
-    inc,
-    observe,
-    gauge_inc,
-    gauge_dec,
-    transcriptions_total,
-    transcription_duration_seconds,
-    active_transcriptions,
-    transcription_audio_duration_seconds,
-    transcription_realtime_factor,
-    transcription_queue_depth,
-    transcription_queue_wait_seconds,
-    diarization_speakers_total,
-    edits_saved_total,
-    speaker_renames_total,
-    downloads_total,
-    deletions_total,
-    errors_total,
-    websocket_connections_active,
-    websocket_connections_total,
-    websocket_messages_sent_total,
-    websocket_disconnects_total,
-    auth_failures_total,
-    api_token_auth_total,
-    measure_llm_operation,
-)
 
 router = APIRouter()
 
@@ -239,7 +243,7 @@ async def _run_transcription(
 
     try:
         audio_duration = await asyncio.wait_for(get_media_duration(file_path), timeout=5)
-    except (asyncio.TimeoutError, Exception):
+    except (TimeoutError, Exception):
         audio_duration = None
     ts.job_timeout = _job_timeout_for(audio_duration)
     if audio_duration is not None:
@@ -292,7 +296,7 @@ async def _run_transcription(
                     result_json,
                     result_json,
                     result.language,
-                    datetime.now(timezone.utc).isoformat(),
+                    datetime.now(UTC).isoformat(),
                     transcription_id,
                 ),
             )
@@ -616,9 +620,7 @@ async def archive_transcription(transcription_id: str, user: UserInfo = Depends(
         if not row:
             raise HTTPException(status_code=404, detail="Transcription not found")
 
-        expires_at = (datetime.now(timezone.utc) + timedelta(hours=settings.ARCHIVE_EXPIRY_HOURS)).strftime(
-            "%Y-%m-%d %H:%M:%S"
-        )
+        expires_at = (datetime.now(UTC) + timedelta(hours=settings.ARCHIVE_EXPIRY_HOURS)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute(
             "UPDATE files SET expires_at = ?, is_archived = 1 WHERE id = ?",
             (expires_at, row["file_id"]),
@@ -692,8 +694,8 @@ def _title_wait_left(completed_at: str | None) -> float:
     except (TypeError, ValueError):
         return settings.LLM_TIMEOUT
     if completed.tzinfo is None:
-        completed = completed.replace(tzinfo=timezone.utc)
-    return settings.LLM_TIMEOUT - (datetime.now(timezone.utc) - completed).total_seconds()
+        completed = completed.replace(tzinfo=UTC)
+    return settings.LLM_TIMEOUT - (datetime.now(UTC) - completed).total_seconds()
 
 
 async def _send_title_when_ready(websocket: WebSocket, transcription_id: str, completed_at: str | None) -> None:
@@ -713,7 +715,7 @@ async def _send_title_when_ready(websocket: WebSocket, transcription_id: str, co
             message = await asyncio.wait_for(websocket.receive(), timeout=min(WS_POLL_SECONDS, left))
             if message["type"] == "websocket.disconnect":
                 return
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
 
         async with get_db() as db:

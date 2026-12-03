@@ -1,10 +1,12 @@
 import asyncio
 import logging
+
 import httpx
+
 from app.config import settings
-from app.metrics import inc, errors_total
+from app.metrics import errors_total, inc
+from app.models import TranscriptionResult, TranscriptionStatus, Utterance
 from app.services.asr.base import ASRBackend, TranscriptionSettings
-from app.models import TranscriptionStatus, TranscriptionResult, Utterance
 
 STATUS_MAP = {
     "queued": "pending",

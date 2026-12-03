@@ -1,9 +1,10 @@
 import json
+
 from app.services.llm.prompt import (
+    PROTOCOL_CONSOLIDATION_PROMPT,
     PROTOCOL_SCHEMA,
     build_protocol_system_prompt,
     build_protocol_user_prompt,
-    PROTOCOL_CONSOLIDATION_PROMPT,
 )
 
 

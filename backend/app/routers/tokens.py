@@ -4,7 +4,7 @@ from fastapi.responses import JSONResponse, Response
 from app.config import settings
 from app.database import get_db
 from app.dependencies import get_session_user
-from app.metrics import inc, api_tokens_created_total, api_tokens_revoked_total
+from app.metrics import api_tokens_created_total, api_tokens_revoked_total, inc
 from app.models import (
     TokenCreateRequest,
     TokenCreateResponse,
@@ -12,11 +12,11 @@ from app.models import (
     UserInfo,
 )
 from app.services.api_tokens import (
+    DuplicateTokenNameError,
+    TokenLimitError,
     create_token,
     list_tokens,
     revoke_token,
-    DuplicateTokenNameError,
-    TokenLimitError,
 )
 
 

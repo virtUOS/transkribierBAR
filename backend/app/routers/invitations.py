@@ -20,22 +20,22 @@ from app.models import (
     InvitationListItem,
     UserInfo,
 )
-from app.services.email import send_invitation_email, EmailConfigError
+from app.services.email import EmailConfigError, send_invitation_email
 from app.services.idp_admin import (
     KeycloakAdminClient,  # noqa: F401  re-exported for test monkeypatching
     KeycloakAdminError,
     build_default_client,
 )
 from app.services.invitations import (
+    DuplicatePendingInvitationError,
+    InvitationAlreadyAcceptedError,
+    InvitationExpiredError,
+    InvitationNotFoundError,
+    InvitationRevokedError,
     create_invitation,
     list_invitations,
-    revoke_invitation,
     resolve_invitation_token,
-    DuplicatePendingInvitationError,
-    InvitationNotFoundError,
-    InvitationExpiredError,
-    InvitationRevokedError,
-    InvitationAlreadyAcceptedError,
+    revoke_invitation,
 )
 
 

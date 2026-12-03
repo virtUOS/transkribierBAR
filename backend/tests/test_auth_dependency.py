@@ -1,13 +1,13 @@
 import pytest
-from httpx import AsyncClient, ASGITransport
-from fastapi import FastAPI, Depends
+from fastapi import Depends, FastAPI
+from httpx import ASGITransport, AsyncClient
 
+from app import config as config_module
+from app.database import get_db
 from app.dependencies import get_current_user
 from app.main import app
 from app.models import UserInfo
-from app.database import get_db
 from app.services.api_tokens import create_token
-from app import config as config_module
 
 
 def _mini_app() -> FastAPI:
@@ -239,7 +239,7 @@ async def test_invitation_mode_accepts_pending_invitation_on_first_login(monkeyp
 
 @pytest.mark.asyncio
 async def test_invitation_mode_allows_second_login_after_acceptance(monkeypatch):
-    from app.services.invitations import create_invitation, accept_invitation
+    from app.services.invitations import accept_invitation, create_invitation
 
     monkeypatch.setattr(config_module.settings, "INVITATION_MODE", True)
     monkeypatch.setattr(config_module.settings, "ADMIN_EMAILS", [])

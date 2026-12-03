@@ -1,26 +1,28 @@
 import json
 import logging
 import traceback
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException
+
 from app.config import settings
+from app.database import get_db
 from app.dependencies import get_current_user
+from app.metrics import deletions_total, inc, measure_llm_operation
+from app.models import (
+    LLMRefinementResponse,
+    RefinementMetadata,
+    RefinementResult,
+    RefineRequest,
+    UserInfo,
+    Utterance,
+)
 from app.router_helpers import (
     ensure_transcription_owned,
     reset_refinement_state,
 )
-from app.models import (
-    UserInfo,
-    RefineRequest,
-    LLMRefinementResponse,
-    RefinementMetadata,
-    RefinementResult,
-    Utterance,
-)
-from app.database import get_db
 from app.services.llm import get_llm_provider
 from app.services.source_tracking import hash_utterance_texts
-from app.metrics import inc, measure_llm_operation, deletions_total
 
 router = APIRouter()
 
@@ -128,7 +130,7 @@ async def refine_transcription(
         context=context,
         llm_provider=settings.LLM_PROVIDER,
         llm_model=settings.LLM_MODEL,
-        created_at=datetime.now(timezone.utc).isoformat(),
+        created_at=datetime.now(UTC).isoformat(),
         failed_ranges=llm_result.failed_ranges,
         source_hash=hash_utterance_texts(original_utterances),
     )

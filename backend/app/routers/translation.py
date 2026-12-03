@@ -1,19 +1,21 @@
 import json
 import logging
 import traceback
+
 from fastapi import APIRouter, Depends, HTTPException
+
+from app.database import get_db
 from app.dependencies import get_current_user
+from app.metrics import deletions_total, inc, measure_llm_operation
+from app.models import TranslationRequest, UserInfo
 from app.router_helpers import (
     ensure_transcription_owned,
     reset_translation_state,
     restore_translation_state,
 )
-from app.models import UserInfo, TranslationRequest
-from app.database import get_db
 from app.services.llm import get_llm_provider
 from app.services.llm.base import chunked_utterance_call
-from app.services.llm.prompt import build_translation_system_prompt, _language_name
-from app.metrics import inc, measure_llm_operation, deletions_total
+from app.services.llm.prompt import _language_name, build_translation_system_prompt
 
 router = APIRouter()
 

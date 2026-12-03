@@ -1,5 +1,6 @@
 import pytest
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
+
 from app.main import app
 
 
@@ -22,7 +23,8 @@ async def test_config_reports_api_tokens_enabled(monkeypatch):
     from app.routers import config_router as cr
 
     monkeypatch.setattr(cr.settings, "ENABLE_API_TOKENS", True)
-    from httpx import AsyncClient, ASGITransport
+    from httpx import ASGITransport, AsyncClient
+
     from app.main import app
 
     transport = ASGITransport(app=app)

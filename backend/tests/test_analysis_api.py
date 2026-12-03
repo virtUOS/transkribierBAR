@@ -1,14 +1,14 @@
 """Analysis endpoints: templates, generation paths, CRUD and user scoping."""
 
 import json
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch
 
-from app.main import app
 from app.database import get_db
-from app.models import SummaryResult, ProtocolResult
+from app.main import app
+from app.models import ProtocolResult, SummaryResult
 from tests.test_analysis_output_limit import _setup
 
 INTRUDER = {"X-Auth-Request-User": "intruder"}

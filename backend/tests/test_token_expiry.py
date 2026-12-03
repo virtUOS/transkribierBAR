@@ -4,7 +4,7 @@ import email.policy
 import logging
 import smtplib
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -13,10 +13,8 @@ from prometheus_client import REGISTRY
 
 from app.database import get_db
 from app.main import cleanup_old_files
-from app.services.email import InvalidRecipientError
-from tests.test_asr_cleanup import _insert as _insert_file
-from tests.test_email import fake_relay, relay_settings
 from app.services import token_expiry
+from app.services.email import InvalidRecipientError
 from app.services.token_expiry import (
     build_expiry_message,
     expiry_warning,
@@ -24,8 +22,10 @@ from app.services.token_expiry import (
     parse_ts,
     send_expiry_reminders,
 )
+from tests.test_asr_cleanup import _insert as _insert_file
+from tests.test_email import fake_relay, relay_settings
 
-NOW = datetime(2027, 1, 1, 12, tzinfo=timezone.utc)
+NOW = datetime(2027, 1, 1, 12, tzinfo=UTC)
 FMT = "%Y-%m-%d %H:%M:%S"
 
 
@@ -428,7 +428,7 @@ async def test_reminder_does_nothing_when_tokens_disabled(sender, reminder_setti
 @pytest.mark.asyncio
 async def test_cleanup_run_sends_due_reminders(sender, capsys):
     async with get_db() as db:
-        await _seed_token(db, left_days=2, now=datetime.now(timezone.utc))
+        await _seed_token(db, left_days=2, now=datetime.now(UTC))
 
     with (
         patch("app.main.delete_orphaned_media", AsyncMock(return_value=0)),
@@ -474,7 +474,7 @@ async def test_reminders_wait_for_the_asr_remote_deletes(sender):
     """A slow relay must not hold back the remote deletes: those come first."""
     await _insert_file("f-old", "2000-01-01 00:00:00", [("t-old", "completed", "job-old")])
     async with get_db() as db:
-        await _seed_token(db, left_days=2, now=datetime.now(timezone.utc))
+        await _seed_token(db, left_days=2, now=datetime.now(UTC))
     order: list[str] = []
     asr_backend = AsyncMock()
     asr_backend.cleanup.side_effect = lambda job_id: order.append("asr")
@@ -498,7 +498,7 @@ async def test_reminders_wait_for_the_asr_remote_deletes(sender):
 
 
 def test_build_expiry_message_german_first_with_link():
-    expires = datetime(2027, 1, 15, 10, 30, tzinfo=timezone.utc)
+    expires = datetime(2027, 1, 15, 10, 30, tzinfo=UTC)
     subject, body = build_expiry_message(
         name="nightly",
         prefix=PREFIX,
@@ -543,7 +543,7 @@ def test_build_expiry_message_introduces_the_link_with_a_colon():
     _, body = build_expiry_message(
         name="nightly",
         prefix=PREFIX,
-        expires_at=datetime(2027, 1, 15, 10, 30, tzinfo=timezone.utc),
+        expires_at=datetime(2027, 1, 15, 10, 30, tzinfo=UTC),
         days=3,
         app_url="https://app.example.com",
     )

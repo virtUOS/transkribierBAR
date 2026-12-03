@@ -11,17 +11,17 @@ the same output, so it is not retried (2026-10-08: 4 of 4 attempts hit it).
 """
 
 import json
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from unittest.mock import AsyncMock, MagicMock
 
 from app.services.llm import base
 from app.services.llm.base import (
-    analysis_json_chat,
     ANALYSIS_RETRIES,
     LLMProvider,
     MalformedReply,
     OutputLimitExceeded,
+    analysis_json_chat,
 )
 from app.services.llm.openai import OpenAIProvider
 

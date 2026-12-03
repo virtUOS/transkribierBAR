@@ -1,10 +1,10 @@
 """Another user's transcription must look like a missing one, even mid-analysis."""
 
 import json
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch
 
 from app.main import app
 

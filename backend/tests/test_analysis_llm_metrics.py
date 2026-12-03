@@ -6,11 +6,11 @@ failure-ratio alert reported 5.6e7% (errors divided by the clamp floor).
 """
 
 import json
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 from prometheus_client import REGISTRY
-from unittest.mock import AsyncMock, patch
 
 from app.config import settings
 from app.main import app

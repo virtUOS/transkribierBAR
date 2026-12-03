@@ -1,18 +1,21 @@
+from datetime import UTC
+
 import pytest
+from httpx import ASGITransport, AsyncClient
+
 import app.config as config_module
-from httpx import AsyncClient, ASGITransport
-from app.main import app
 from app.database import get_db
+from app.main import app
 from app.models import UserInfo
 from app.services.api_tokens import (
+    DuplicateTokenNameError,
+    TokenLimitError,
+    cleanup_stale_tokens,
     create_token,
     list_tokens,
-    revoke_token,
     resolve_token,
+    revoke_token,
     touch_last_used,
-    cleanup_stale_tokens,
-    TokenLimitError,
-    DuplicateTokenNameError,
 )
 
 
@@ -135,14 +138,14 @@ async def test_resolve_token_rejects_unknown_token():
 
 @pytest.mark.asyncio
 async def test_cleanup_stale_tokens_removes_old_revoked_and_expired():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     async with get_db() as db:
         await _seed_user(db)
 
         # Token 1: revoked 40 days ago
         t1 = await create_token(db, user_id="u1", name="old-revoked", expires_in_days=30)
-        revoked_40_days_ago = (datetime.now(timezone.utc) - timedelta(days=40)).strftime("%Y-%m-%d %H:%M:%S")
+        revoked_40_days_ago = (datetime.now(UTC) - timedelta(days=40)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute(
             "UPDATE api_tokens SET revoked_at = ? WHERE id = ?",
             (revoked_40_days_ago, t1["id"]),
@@ -150,7 +153,7 @@ async def test_cleanup_stale_tokens_removes_old_revoked_and_expired():
 
         # Token 2: expired 100 days ago
         t2 = await create_token(db, user_id="u1", name="old-expired", expires_in_days=30)
-        expired_100_days_ago = (datetime.now(timezone.utc) - timedelta(days=100)).strftime("%Y-%m-%d %H:%M:%S")
+        expired_100_days_ago = (datetime.now(UTC) - timedelta(days=100)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute(
             "UPDATE api_tokens SET expires_at = ? WHERE id = ?",
             (expired_100_days_ago, t2["id"]),
@@ -388,10 +391,10 @@ async def test_lowercase_bearer_scheme_cannot_manage_tokens(monkeypatch):
 
 
 def _minutes_from_now(value: str, days: int) -> float:
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
-    expected = datetime.now(timezone.utc) + timedelta(days=days)
-    parsed = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    expected = datetime.now(UTC) + timedelta(days=days)
+    parsed = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
     return abs((parsed - expected).total_seconds()) / 60
 
 
@@ -473,10 +476,10 @@ async def test_init_db_gives_never_expiring_tokens_an_expiry(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_list_tokens_includes_expiry_warning():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     fmt = "%Y-%m-%d %H:%M:%S"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with get_db() as db:
         await _seed_user(db)
         await db.execute(
@@ -505,10 +508,10 @@ async def test_list_tokens_includes_expiry_warning():
 
 @pytest.mark.asyncio
 async def test_cleanup_deletes_token_with_expiry_notices():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     fmt = "%Y-%m-%d %H:%M:%S"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with get_db() as db:
         await _seed_user(db)
         await db.execute(
@@ -541,10 +544,10 @@ async def test_cleanup_deletes_token_with_expiry_notices():
 
 async def _insert_dev_token(token_id: str, name: str, *, created_days: float, expires_days: float):
     """Insert a token of the DEV_MODE user, timed relative to now."""
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     fmt = "%Y-%m-%d %H:%M:%S"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with get_db() as db:
         await db.execute(
             "INSERT OR IGNORE INTO users (id, email) VALUES (?, ?)",

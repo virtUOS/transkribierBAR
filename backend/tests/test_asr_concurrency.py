@@ -6,8 +6,9 @@ polled forever.
 """
 
 import asyncio
-import pytest
 from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 from app.config import settings
 from app.models import TranscriptionStatus
@@ -35,6 +36,7 @@ def test_no_backend_acquires_the_semaphore_itself():
     acquiring it again deadlocks once more jobs than permits are in flight.
     """
     import inspect
+
     from app.services.asr import murmurai, whisperx
 
     for module in (whisperx, murmurai):

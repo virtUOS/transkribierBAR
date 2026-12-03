@@ -1,7 +1,8 @@
 import asyncio
 from abc import ABC, abstractmethod
+
 from app.config import settings
-from app.models import TranscriptionStatus, TranscriptionResult
+from app.models import TranscriptionResult, TranscriptionStatus
 
 # Shared across all ASR backends so ASR_MAX_CONCURRENT actually caps in-flight jobs
 # regardless of which backend is selected. Backends whose submit() returns immediately

@@ -5,7 +5,8 @@ import logging
 import math
 import os
 import re
-from typing import Literal, Mapping
+from collections.abc import Mapping
+from typing import Literal
 
 from app.config import settings
 

@@ -1,7 +1,7 @@
 import hashlib
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from aiosqlite import Connection
 
@@ -19,7 +19,7 @@ class DuplicateTokenNameError(Exception):
 
 
 def _now_str() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _hash_token(raw: str) -> str:
@@ -40,7 +40,7 @@ async def create_token(
     Raises DuplicateTokenNameError if an active token with this name already exists.
     """
     # Capture current time once for all queries and the INSERT
-    now_dt = datetime.now(timezone.utc)
+    now_dt = datetime.now(UTC)
     now = now_dt.strftime("%Y-%m-%d %H:%M:%S")
     expires_at = (now_dt + timedelta(days=expires_in_days)).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -102,7 +102,7 @@ async def list_tokens(db: Connection, *, user_id: str) -> list[dict]:
         (user_id,),
     )
     rows = await cursor.fetchall()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return [
         {
             "id": row["id"],
@@ -187,7 +187,7 @@ async def cleanup_stale_tokens(db: Connection) -> int:
 
     Returns the number of tokens deleted.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     revoked_cutoff = (now - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
     expired_cutoff = (now - timedelta(days=90)).strftime("%Y-%m-%d %H:%M:%S")
 

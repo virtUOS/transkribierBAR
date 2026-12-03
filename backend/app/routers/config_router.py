@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends
+
 from app.config import settings
 from app.dependencies import get_current_user
-from app.models import ConfigResponse, UserInfo
 from app.metrics import metrics_response
+from app.models import ConfigResponse, UserInfo
 from app.routers import public_pages
 from app.services import support_assistant
 

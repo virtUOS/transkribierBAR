@@ -10,9 +10,10 @@ status: the proxy in front of the app answers 502 itself when the app is down,
 and that must not be reported as a malformed model reply.
 """
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch
 
 from app.main import app
 from app.services.llm.base import MalformedReply

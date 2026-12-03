@@ -1,21 +1,23 @@
 import json
 import uuid
+
 from fastapi import APIRouter, Depends, HTTPException
+
+from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import (
-    UserInfo,
-    TranscriptionPresetCreate,
-    TranscriptionPresetResponse,
     AnalysisPresetCreate,
     AnalysisPresetResponse,
+    BundleCreate,
+    BundleExpandedResponse,
+    BundleResponse,
+    ChapterHint,
     RefinementPresetCreate,
     RefinementPresetResponse,
-    BundleCreate,
-    BundleResponse,
-    BundleExpandedResponse,
-    ChapterHint,
+    TranscriptionPresetCreate,
+    TranscriptionPresetResponse,
+    UserInfo,
 )
-from app.database import get_db
 from app.router_helpers import prompt_too_long_response, resolve_whisper_model
 
 router = APIRouter()

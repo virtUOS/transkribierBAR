@@ -1,16 +1,18 @@
 import os
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+
 import anyio
-from fastapi import APIRouter, Depends, UploadFile, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+
 from app.config import settings
-from app.dependencies import get_current_user
-from app.router_helpers import fetch_file_owned_or_404
-from app.models import UserInfo, FileInfo, RenameRequest
 from app.database import get_db
+from app.dependencies import get_current_user
+from app.metrics import errors_total, file_renames_total, file_upload_size_bytes, file_uploads_total, inc, observe
+from app.models import FileInfo, RenameRequest, UserInfo
+from app.router_helpers import fetch_file_owned_or_404
 from app.services.audio import convert_to_mp3, has_video_stream
-from app.metrics import inc, observe, file_uploads_total, file_upload_size_bytes, file_renames_total, errors_total
 
 router = APIRouter()
 
@@ -76,9 +78,7 @@ async def upload_file(
             has_video = await has_video_stream(file_path)
 
     media_type = ext.lstrip(".")
-    expires_at = (datetime.now(timezone.utc) + timedelta(hours=settings.DEFAULT_EXPIRY_HOURS)).strftime(
-        "%Y-%m-%d %H:%M:%S"
-    )
+    expires_at = (datetime.now(UTC) + timedelta(hours=settings.DEFAULT_EXPIRY_HOURS)).strftime("%Y-%m-%d %H:%M:%S")
 
     async with get_db() as db:
         # Ensure user exists

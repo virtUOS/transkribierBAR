@@ -1,7 +1,8 @@
 import uuid
+from contextlib import asynccontextmanager
 
 import aiosqlite
-from contextlib import asynccontextmanager
+
 from app.config import settings
 from app.services.speaker_labels import relabel_stored_speakers
 

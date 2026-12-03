@@ -5,7 +5,7 @@ import logging
 import re
 import smtplib
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from aiosqlite import Connection
@@ -28,7 +28,7 @@ _TS_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 def parse_ts(value: str) -> datetime:
     """Parse a DB timestamp ("%Y-%m-%d %H:%M:%S", UTC) into an aware datetime."""
-    return datetime.strptime(value, _TS_FORMAT).replace(tzinfo=timezone.utc)
+    return datetime.strptime(value, _TS_FORMAT).replace(tzinfo=UTC)
 
 
 def is_relevant(created_at: datetime, expires_at: datetime, days: int) -> bool:
@@ -195,7 +195,7 @@ async def send_expiry_reminders(db: Connection, *, now: datetime | None = None) 
     counts: dict[str, int] = {"sent": 0, "logged": 0, "rejected": 0, "failed": 0}
     if not settings.ENABLE_API_TOKENS:
         return counts
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     now_s = now.strftime(_TS_FORMAT)
     # Tokens whose reminder failed or was not recorded this run: a wider one
     # must not go out in its place if the relay recovers within the run.

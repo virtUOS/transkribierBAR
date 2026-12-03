@@ -1,12 +1,13 @@
 import asyncio
 import json
+from unittest.mock import AsyncMock, patch
 
 import pytest
-from unittest.mock import patch, AsyncMock
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
+
 import app.routers.transcription as transcription_module
 from app.main import app
-from app.models import TranscriptionStatus, TranscriptionResult, Utterance
+from app.models import TranscriptionResult, TranscriptionStatus, Utterance
 
 
 @pytest.fixture
@@ -126,6 +127,7 @@ async def test_archive_nonexistent_transcription():
 async def test_deleted_during_processing_skips_title(mock_asr):
     """A transcription deleted mid-run must not have its text sent to the LLM."""
     from unittest.mock import MagicMock
+
     from app.database import get_db
     from app.models import TranscriptionSettings as TranscriptionSettingsModel
     from app.routers.transcription import _run_transcription
@@ -166,6 +168,7 @@ async def test_deleted_during_processing_skips_title(mock_asr):
 @pytest.mark.asyncio
 async def test_completion_stores_the_asr_result_as_the_original(mock_asr):
     import json
+
     from app.database import get_db
     from app.models import TranscriptionSettings as TranscriptionSettingsModel
     from app.routers.transcription import _run_transcription
@@ -259,6 +262,7 @@ async def _stored_mp3_path():
 async def test_transcribe_cleans_an_mp3_uploaded_before_the_asr_copy_was(mock_asr, tmp_path, monkeypatch):
     """Such a row's mp3_path is the original upload, tags and all."""
     import asyncio
+
     from app.services.audio import ensure_clean_asr_copy
     from tests.test_audio import _ffmpeg, _probe
 
@@ -872,8 +876,10 @@ def test_ws_refusal_closes_after_releasing_the_db_connection(tmp_path):
     aiosqlite's worker thread is still closing the connection.
     """
     from contextlib import asynccontextmanager
+
     from starlette.testclient import TestClient
     from starlette.websockets import WebSocket, WebSocketDisconnect
+
     import app.routers.transcription as transcription_module
 
     _ws_seed(tmp_path, ("t-ws-foreign", {}))

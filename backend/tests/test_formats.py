@@ -1,6 +1,5 @@
 from app.models import Utterance
-from app.services.formats import generate_srt, generate_vtt, generate_txt
-
+from app.services.formats import generate_srt, generate_txt, generate_vtt
 
 UTTERANCES = [
     Utterance(start=1000, end=5000, text="Hello world", speaker="Speaker 1"),

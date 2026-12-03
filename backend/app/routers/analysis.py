@@ -2,22 +2,24 @@ import json
 import logging
 import traceback
 import uuid
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
+
 from app.config import settings
-from app.dependencies import get_current_user
-from app.router_helpers import ensure_transcription_owned, load_speaker_mappings
-from app.models import UserInfo, AnalysisRequest, AnalysisListItem
 from app.database import get_db
+from app.dependencies import get_current_user
+from app.metrics import deletions_total, inc, measure_llm_operation
+from app.models import AnalysisListItem, AnalysisRequest, UserInfo
+from app.router_helpers import ensure_transcription_owned, load_speaker_mappings
 from app.services.llm import get_llm_provider
-from app.services.llm.base import analysis_json_chat, MalformedReply, OutputLimitExceeded
+from app.services.llm.base import MalformedReply, OutputLimitExceeded, analysis_json_chat
 from app.services.llm.prompt import (
-    format_transcript_for_llm,
     build_analysis_system_prompt,
-    list_analysis_templates,
     chunk_transcript,
+    format_transcript_for_llm,
+    list_analysis_templates,
 )
-from app.metrics import inc, measure_llm_operation, deletions_total
 
 router = APIRouter()
 

@@ -1,9 +1,10 @@
 """The API only accepts transcription models the instance offers."""
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch
 
 from app.config import settings
 from app.database import get_db

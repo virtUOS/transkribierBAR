@@ -1,9 +1,10 @@
 import pytest
-from httpx import AsyncClient, ASGITransport
-from app.main import app
-from app.database import get_db
-from app.services.api_tokens import create_token
+from httpx import ASGITransport, AsyncClient
+
 from app import config as config_module
+from app.database import get_db
+from app.main import app
+from app.services.api_tokens import create_token
 
 
 @pytest.mark.asyncio

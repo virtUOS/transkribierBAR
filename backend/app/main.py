@@ -4,51 +4,54 @@ import os
 import re
 import time
 from contextlib import asynccontextmanager, suppress
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
-
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+
 from app.config import settings
-from app.database import init_db, get_db
-from app.routers import (
-    config_router,
-    upload,
-    transcription,
-    refinement,
-    analysis,
-    translation,
-    presets,
-    tokens,
-    invitations as invitations_router,
-    assistant as assistant_router,
-    public_pages,
-)
-from app.public_pages import load_privacy_notices
+from app.database import get_db, init_db
 from app.log_redaction import install_token_redaction
 from app.metrics import (
-    inc,
-    gauge_set,
-    cleanup_runs_total,
-    cleanup_items_deleted_total,
-    storage_bytes,
     api_tokens_active,
-    invitations_expired_total,
+    cleanup_items_deleted_total,
+    cleanup_runs_total,
+    gauge_set,
+    inc,
     init_label_series,
+    invitations_expired_total,
+    storage_bytes,
+    users_new,
     users_total,
     users_with_transcriptions,
-    users_new,
+)
+from app.public_pages import load_privacy_notices
+from app.routers import (
+    analysis,
+    config_router,
+    presets,
+    public_pages,
+    refinement,
+    tokens,
+    transcription,
+    translation,
+    upload,
+)
+from app.routers import (
+    assistant as assistant_router,
+)
+from app.routers import (
+    invitations as invitations_router,
 )
 from app.services import support_assistant
+from app.services.api_tokens import cleanup_stale_tokens, count_active_tokens
 from app.services.asr import get_asr_backend
 from app.services.audio import has_video_stream
-from app.services.api_tokens import cleanup_stale_tokens, count_active_tokens
 from app.services.token_expiry import send_expiry_reminders
-
 
 install_token_redaction()
 
@@ -180,7 +183,7 @@ async def cleanup_old_files():
     while True:
         await asyncio.sleep(3600)  # Check every hour
         try:
-            now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
             async with get_db() as db:
                 # Subquery for expired file IDs, skipping files with in-flight transcriptions
                 expired_files_q = """
@@ -239,8 +242,8 @@ async def cleanup_old_files():
                 tokens_deleted = await cleanup_stale_tokens(db)
                 active_tokens = await count_active_tokens(db)
                 from app.services.invitations import (
-                    expire_pending_invitations,
                     cleanup_old_invitations,
+                    expire_pending_invitations,
                 )
 
                 invitations_expired = await expire_pending_invitations(db)

@@ -8,7 +8,6 @@ import pytest
 
 from app import metrics
 
-
 OPERATIONS = ("analysis", "translation", "refinement", "title")
 
 

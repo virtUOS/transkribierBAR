@@ -1,10 +1,12 @@
-import pytest
+from datetime import UTC
 from unittest.mock import AsyncMock, patch
-from httpx import AsyncClient, ASGITransport
+
+import pytest
+from httpx import ASGITransport, AsyncClient
 
 import app.config as config_module
-from app.main import app
 from app.database import get_db
+from app.main import app
 
 
 @pytest.fixture(autouse=True)
@@ -15,8 +17,8 @@ def _enable_invitation_mode(monkeypatch):
     # reference, so patch every captured copy that this flow touches.
     from app import dependencies as dep
     from app.routers import invitations as inv_router
-    from app.services import invitations as inv_service
     from app.services import email as email_service
+    from app.services import invitations as inv_service
 
     targets = [
         config_module.settings,
@@ -164,7 +166,8 @@ async def test_accept_invitation_unknown_token_returns_404():
 
 @pytest.mark.asyncio
 async def test_accept_invitation_expired_returns_410():
-    from datetime import datetime, timezone, timedelta
+    from datetime import datetime, timedelta
+
     from app.services.invitations import create_invitation
 
     async with get_db() as db:
@@ -173,7 +176,7 @@ async def test_accept_invitation_expired_returns_410():
             email="e@example.com",
             created_by="admin@example.com",
         )
-        past = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
+        past = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
         await db.execute("UPDATE invitations SET expires_at = ? WHERE id = ?", (past, inv["id"]))
         await db.commit()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as c:

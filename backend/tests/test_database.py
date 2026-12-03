@@ -1,7 +1,8 @@
 import os
 
 import pytest
-from app.database import init_db, get_db
+
+from app.database import get_db, init_db
 
 
 @pytest.mark.asyncio

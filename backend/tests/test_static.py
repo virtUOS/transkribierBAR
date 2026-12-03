@@ -5,6 +5,7 @@ from urllib.parse import unquote
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+
 from app.main import app, mount_spa, safe_static_file
 
 

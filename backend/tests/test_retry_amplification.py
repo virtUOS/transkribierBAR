@@ -11,7 +11,7 @@ the SDK's blind re-send does not.
 """
 
 from app.config import settings
-from app.services.llm.base import CHUNK_ERROR_RETRIES, CHUNK_COUNT_RETRIES
+from app.services.llm.base import CHUNK_COUNT_RETRIES, CHUNK_ERROR_RETRIES
 
 
 def test_sdk_retries_are_not_layered_under_the_apps_own_retry():

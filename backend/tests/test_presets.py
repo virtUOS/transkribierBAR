@@ -1,8 +1,9 @@
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
+
+from app.database import get_db, init_db
 from app.main import app
-from app.database import init_db, get_db
 
 DEV_HEADERS = {"X-Auth-Request-User": "test-user", "X-Auth-Request-Email": "test@test.com"}
 

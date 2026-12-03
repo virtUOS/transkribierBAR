@@ -1,7 +1,7 @@
 import importlib
 
 import pytest
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
 
 from app.config import settings
 from app.main import app
@@ -81,6 +81,7 @@ async def test_config_reports_assistant_availability(monkeypatch, flag, provider
 @pytest.mark.parametrize("flag", [True, False])
 def test_lifespan_loads_corpora_only_when_enabled(monkeypatch, tmp_path, flag):
     from unittest.mock import patch
+
     from fastapi.testclient import TestClient
 
     import app.main as main_module

@@ -9,10 +9,10 @@ a narrower prompt can be tried straight away.
 """
 
 import json
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import AsyncMock, patch
 
 from app.main import app
 from app.services.llm.base import OutputLimitExceeded
