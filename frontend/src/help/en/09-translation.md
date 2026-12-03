@@ -15,7 +15,7 @@ In the **Subtitles** tab, click **Translate** above the table. The button is the
 ![The Translate to dialog; numbered markers highlight the controls](shots/translate.png)
 
 1. **Translation language** chooses the language to translate into.
-2. **Source** appears if a refinement exists (see "Source: original or refined").
+2. **Source** appears if a refinement exists. **Refined** is then preselected (see "Source: original or refined").
 3. **Translate** starts the translation. **Cancel** closes the dialog.
 
 While the translation runs, the button reads **Translating...** and the selection fields and buttons are locked. With more than 50 utterances, a note says the translation may take several minutes. The page waits for the language model. Stay on it until the dialog closes. If you leave the page anyway, the translation keeps running on the server. You see it when you reopen the transcription later. A new attempt before it has finished fails. Afterwards the editor shows the **Translated** view.
@@ -28,7 +28,7 @@ If a refinement exists, the dialog shows the **Source** toggle with **Original**
 
 ## Viewing, reading and deleting
 
-The **Translated** view is read-only. The **SRT**, **VTT**, **JSON** and **TXT** tabs show the translation as long as **Translated** is selected (see "Format Viewer").
+The **Translated** view shows the translated utterances and is read-only. While **Translated** is selected, the **SRT**, **VTT**, **JSON** and **TXT** tabs show the translation instead of the original, with the same speaker names (see "Format Viewer").
 
 Only one translation exists per transcription. For another language, click **Delete translation** and then translate again. Deleting asks for confirmation first.
 
