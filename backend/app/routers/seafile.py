@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse, Response
 
 from app.config import settings
-from app.database import get_db
+from app.database import ensure_user, get_db
 from app.dependencies import get_current_user, get_session_user
 from app.models import (
     SeafileConnectionRequest,
@@ -97,6 +97,7 @@ async def put_seafile_connection(body: SeafileConnectionRequest, user: UserInfo 
                     if info.permission != "rw":
                         return _coded(422, _MESSAGES["read_only"], "seafile_read_only")
                     await client.ensure_folder(folder)
+                await ensure_user(db, user.id, user.email)
                 await save_connection(
                     db,
                     user.id,

@@ -237,3 +237,14 @@ async def test_users_do_not_see_each_others_connection():
     assert bob_delete.status_code == 404
     assert bob_update.status_code == 409
     assert alice_get.json()["connected"] is True
+
+
+@pytest.mark.asyncio
+async def test_connect_works_for_a_user_without_a_users_row():
+    carol = {"X-Auth-Request-User": "carol", "X-Auth-Request-Email": "carol@example.com"}
+    with respx.mock() as m:
+        _mock_library(m)
+        async with _client() as c:
+            r = await _connect(c, headers=carol)
+    assert r.status_code == 200
+    assert r.json()["connected"] is True
