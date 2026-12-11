@@ -310,6 +310,46 @@ The Vite dev server runs on `http://localhost:5173` and proxies API requests to 
 
 Set `DEV_MODE=true` in your `.env` to enable CORS for the Vite dev server.
 
+### Running without the ASR and LLM servers
+
+`backend/scripts/fake_services.py` stands in for the ASR server, the LLM and a
+Seafile server with canned, deterministic answers. Nothing is transcribed or
+generated, so you need no GPU and no keys, and no recording leaves your machine.
+The end-to-end tests run against it too. Start it next to the backend:
+
+```bash
+cd backend
+python -m scripts.fake_services --port 8880
+```
+
+Then point the backend at it in `.env` and restart uvicorn:
+
+```
+DEV_MODE=true                     # also signs you in as dev-user without the proxy headers
+ASR_BACKEND=murmurai              # the fake speaks MurmurAI's API
+ASR_URL=http://localhost:8880
+ASR_API_KEY=
+LLM_PROVIDER=openai
+LLM_MODEL=fake
+LLM_API_KEY=fake
+LLM_BASE_URL=http://localhost:8880/v1
+```
+
+Every upload or recording still goes through ffmpeg and then gets the same short
+meeting transcript, with two speakers when speaker detection is on. Titles,
+analysis, translation and refinement get canned answers as well. An initial
+prompt containing `fake:fail` makes the transcription fail, to try the error
+path. `http://localhost:8880/_fake/requests` lists what the fakes received. The
+support assistant streams its answers, which the fake LLM does not do, so leave
+`ENABLE_SUPPORT_ASSISTANT` off.
+
+To try saving to Seafile, also set `ENABLE_SEAFILE=true`,
+`SEAFILE_URL=http://localhost:8880` (plain `http://` needs `DEV_MODE=true`) and a
+`SEAFILE_TOKEN_KEY` from
+`python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+Then connect a library in Settings with any token that starts with `fake-rw-`.
+`http://localhost:8880/_fake/seafile/<token>` shows what that library holds.
+
 ## Prometheus Metrics
 
 The application includes comprehensive Prometheus metrics for monitoring usage and performance. When enabled, metrics are exposed at `/metrics` for Prometheus to scrape.
