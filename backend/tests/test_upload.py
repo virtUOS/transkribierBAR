@@ -210,7 +210,7 @@ async def test_upload_with_has_video_true():
 
 
 @pytest.mark.asyncio
-async def test_failed_conversion_removes_upload(tmp_path, monkeypatch):
+async def test_failed_conversion_removes_upload(tmp_path, monkeypatch, caplog):
     from app.routers.upload import settings
 
     monkeypatch.setattr(settings, "TEMP_PATH", str(tmp_path / "media"))
@@ -224,6 +224,26 @@ async def test_failed_conversion_removes_upload(tmp_path, monkeypatch):
     assert response.status_code == 422
     assert response.json()["detail"] == "Could not read the audio in this file."
     assert os.listdir(settings.TEMP_PATH) == []
+    assert [r.getMessage() for r in caplog.records if r.levelname == "WARNING" and "bad audio" in r.getMessage()]
+
+
+@pytest.mark.asyncio
+async def test_upload_500_when_ffmpeg_cannot_start(tmp_path, monkeypatch, caplog):
+    # https://github.com/virtUOS/transkribierBAR/issues/377
+    from app.routers.upload import settings
+    from app.services.audio import convert_to_mp3
+
+    monkeypatch.setattr(settings, "TEMP_PATH", str(tmp_path / "media"))
+    monkeypatch.setattr(settings, "FFMPEG_PATH", str(tmp_path / "no-ffmpeg"))
+    monkeypatch.setattr("app.routers.upload.convert_to_mp3", convert_to_mp3)  # the real one, not conftest's fake
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post("/api/upload", files={"file": ("test.wav", b"audio", "audio/wav")})
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == "The server could not start its audio converter."
+    assert os.listdir(settings.TEMP_PATH) == []
+    errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+    assert any("no-ffmpeg" in message for message in errors)
 
 
 INTRUDER = {"X-Auth-Request-User": "intruder"}

@@ -252,6 +252,14 @@ deletes the stored token there, not the token in Seafile.
 
 ### Backend
 
+The backend converts every upload and recording with [ffmpeg](https://ffmpeg.org/)
+and reads media with ffprobe. The Docker image includes both; for a local backend,
+install them first (`brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on
+Debian/Ubuntu; both include ffprobe). If they are not on the `PATH`, set
+`FFMPEG_PATH` and `FFPROBE_PATH` in `.env`. Without ffmpeg every upload fails with
+"The server could not start its audio converter.", and `pytest` skips the tests
+that run it.
+
 Install Python dependencies (the version in `backend/.python-version`), run the FastAPI server, and run the test suite:
 
 ```bash
