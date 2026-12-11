@@ -1,3 +1,4 @@
+import logging
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -12,7 +13,9 @@ from app.dependencies import get_current_user
 from app.metrics import errors_total, file_renames_total, file_upload_size_bytes, file_uploads_total, inc, observe
 from app.models import FileInfo, RenameRequest, UserInfo
 from app.router_helpers import fetch_file_owned_or_404
-from app.services.audio import convert_to_mp3, has_video_stream
+from app.services.audio import MediaToolUnavailableError, convert_to_mp3, has_video_stream
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -65,6 +68,12 @@ async def upload_file(
         # No DB row exists yet, so nothing else would ever delete the upload
         await anyio.Path(file_path).unlink(missing_ok=True)
         inc(file_uploads_total, ext.lstrip("."), "rejected")
+        if isinstance(e, MediaToolUnavailableError):
+            # The server's setup, not the file: every upload fails until ffmpeg can be started (#377)
+            logger.error("Could not convert upload %s: %s", file_id, e)
+            inc(errors_total, "media_tool_unavailable", "upload")
+            raise HTTPException(status_code=500, detail="The server could not start its audio converter.") from e
+        logger.warning("Could not convert upload %s: %s", file_id, e)
         inc(errors_total, "conversion_failed", "upload")
         raise HTTPException(status_code=422, detail="Could not read the audio in this file.") from e
 

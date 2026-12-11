@@ -1,6 +1,7 @@
 import asyncio
 import os
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ import pytest
 
 from app.services import audio as audio_module
 from app.services.audio import (
+    MediaToolUnavailableError,
     convert_to_mp3,
     ensure_clean_asr_copy,
     get_media_duration,
@@ -306,6 +308,41 @@ async def test_ensure_clean_copy_raises_when_ffprobe_cannot_read(tmp_path):
     bogus.write_bytes(b"definitely not audio")
     with pytest.raises(RuntimeError, match="ffprobe failed"):
         await ensure_clean_asr_copy(str(tmp_path / "in.mp4"), str(bogus))
+
+
+def _unstartable_tool(tmp_path, kind):
+    """A path that cannot be run: nothing there, or a file without the execute bit."""
+    path = tmp_path / f"no-tool-{kind}"
+    if kind == "not-executable":
+        path.write_text("#!/bin/sh\nexit 0\n")
+        path.chmod(0o644)
+    return str(path)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["missing", "not-executable"])
+async def test_convert_raises_tool_unavailable_when_ffmpeg_cannot_start(tmp_path, monkeypatch, kind):
+    # https://github.com/virtUOS/transkribierBAR/issues/377
+    tool = _unstartable_tool(tmp_path, kind)
+    monkeypatch.setattr(audio_module.settings, "FFMPEG_PATH", tool)
+    src = tmp_path / "in.wav"
+    src.write_bytes(b"audio")
+
+    with pytest.raises(MediaToolUnavailableError, match=re.escape(f"Could not start {tool}")):
+        await convert_to_mp3(str(src))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["missing", "not-executable"])
+async def test_ensure_clean_copy_raises_tool_unavailable_when_ffprobe_cannot_start(tmp_path, monkeypatch, kind):
+    # https://github.com/virtUOS/transkribierBAR/issues/377
+    tool = _unstartable_tool(tmp_path, kind)
+    monkeypatch.setattr(audio_module.settings, "FFPROBE_PATH", tool)
+    asr = tmp_path / "in.mp3"
+    asr.write_bytes(b"audio")
+
+    with pytest.raises(MediaToolUnavailableError, match=re.escape(f"Could not start {tool}")):
+        await ensure_clean_asr_copy(str(tmp_path / "in.mp4"), str(asr))
 
 
 @pytest.mark.asyncio

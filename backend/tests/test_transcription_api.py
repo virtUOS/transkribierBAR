@@ -342,6 +342,32 @@ async def test_transcribe_422_when_the_asr_copy_cannot_be_prepared(mock_asr, mon
     mock_asr.submit.assert_not_awaited()
 
 
+@pytest.mark.asyncio
+async def test_transcribe_500_when_ffmpeg_cannot_start(mock_asr, monkeypatch, caplog):
+    # https://github.com/virtUOS/transkribierBAR/issues/377
+    from app.database import get_db
+    from app.services.audio import MediaToolUnavailableError
+
+    async def fail(file_path, mp3_path):
+        raise MediaToolUnavailableError("Could not start no-ffprobe: [Errno 2] No such file or directory")
+
+    monkeypatch.setattr("app.routers.transcription.ensure_clean_asr_copy", fail)
+    await _insert_file("/data/legacy.mp3", "/data/legacy.mp3")
+
+    with patch("app.routers.transcription.get_asr_backend", return_value=mock_asr):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            resp = await client.post("/api/transcribe", json={"file_id": "legacy", "language": "en", "model": "base"})
+
+    assert resp.status_code == 500
+    assert resp.json()["detail"] == "The server could not start its audio converter."
+    errors = [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+    assert any("no-ffprobe" in message for message in errors)
+    async with get_db() as db:
+        cursor = await db.execute("SELECT COUNT(*) FROM transcriptions WHERE file_id = 'legacy'")
+        assert (await cursor.fetchone())[0] == 0
+    mock_asr.submit.assert_not_awaited()
+
+
 # ---------------------------------------------------------------------------
 # Read/edit/export/delete endpoints, user scoping and job state transitions
 # ---------------------------------------------------------------------------

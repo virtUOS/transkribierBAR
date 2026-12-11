@@ -62,7 +62,7 @@ from app.router_helpers import (
 from app.services.api_tokens import resolve_token
 from app.services.asr import get_asr_backend
 from app.services.asr.base import TranscriptionSettings, asr_semaphore
-from app.services.audio import ensure_clean_asr_copy, get_media_duration
+from app.services.audio import MediaToolUnavailableError, ensure_clean_asr_copy, get_media_duration
 from app.services.formats import generate_json, generate_srt, generate_txt, generate_vtt
 from app.services.prompt_budget import PROMPT_TOKEN_LIMIT, prompt_tokens
 from app.services.seafile_export import schedule_auto_save
@@ -97,6 +97,9 @@ async def start_transcription(
     # Files uploaded before the ASR copy was cleaned still carry their metadata
     try:
         mp3_path = await ensure_clean_asr_copy(file_row["file_path"], file_row["mp3_path"])
+    except MediaToolUnavailableError as e:
+        logging.error("Could not prepare the ASR copy of file %s: %s", req.file_id, e)
+        raise HTTPException(status_code=500, detail="The server could not start its audio converter.") from e
     except Exception as e:
         logging.warning("Could not prepare the ASR copy of file %s: %s", req.file_id, e)
         raise HTTPException(status_code=422, detail="Could not prepare the audio for transcription.") from e

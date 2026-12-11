@@ -8,12 +8,28 @@ import anyio
 from app.config import settings
 
 
+class MediaToolUnavailableError(RuntimeError):
+    """ffmpeg or ffprobe could not be started: a problem with the server, not with the file."""
+
+
+async def _start(tool: str, *args: str) -> asyncio.subprocess.Process:
+    try:
+        return await asyncio.create_subprocess_exec(
+            tool,
+            *args,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except OSError as e:
+        raise MediaToolUnavailableError(f"Could not start {tool}: {e}") from e
+
+
 async def _write_without_metadata(input_path: str, output_path: str, codec_args: list[str]) -> str | None:
     """Write the audio of input_path to output_path without tags, cover art or chapters.
 
     Returns None on success, else the tail of ffmpeg's error output.
     """
-    process = await asyncio.create_subprocess_exec(
+    process = await _start(
         # -hide_banner -loglevel error: a failure's stderr must not dump the input's tags
         settings.FFMPEG_PATH,
         "-hide_banner",
@@ -29,8 +45,6 @@ async def _write_without_metadata(input_path: str, output_path: str, codec_args:
         "-vn",
         *codec_args,
         output_path,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
     )
     _, stderr = await process.communicate()
 
@@ -67,7 +81,7 @@ async def convert_to_mp3(input_path: str) -> str:
 
 async def _carries_metadata(path: str) -> bool:
     """Whether ffprobe finds tags (besides ffmpeg's own encoder tag), a non-audio stream or a chapter."""
-    process = await asyncio.create_subprocess_exec(
+    process = await _start(
         settings.FFPROBE_PATH,
         "-v",
         "error",
@@ -77,8 +91,6 @@ async def _carries_metadata(path: str) -> bool:
         "-of",
         "json",
         path,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
     )
     stdout, stderr = await process.communicate()
     if process.returncode != 0:
