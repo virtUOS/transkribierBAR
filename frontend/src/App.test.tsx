@@ -4,7 +4,7 @@ import i18n from './i18n'
 import { useStore } from './store'
 import { api, ApiError } from './api/client'
 import App from './App'
-import type { ConfigResponse, PresetBundle, PresetBundleExpanded, TranscriptionListItem, TranscriptionPreset } from './api/types'
+import type { ConfigResponse, PresetBundle, PresetBundleExpanded, TranscriptionListItem, TranscriptionPreset, TranscriptionResult } from './api/types'
 
 vi.mock('./api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./api/client')>()
@@ -20,6 +20,7 @@ vi.mock('./api/client', async (importOriginal) => {
       promptBudget: vi.fn(),
       startTranscription: vi.fn(),
       getStatus: vi.fn(),
+      translateTranscription: vi.fn(),
       connectWebSocket: vi.fn(() => ({ close: vi.fn() })),
       listTranscriptions: vi.fn(() => Promise.resolve([])),
     },
@@ -307,5 +308,52 @@ describe('Transcribing while the upload runs', () => {
 
     expect(screen.queryByText('Server unavailable')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Transcribe' })).toBeInTheDocument()
+  })
+})
+
+describe('Pipeline notes instead of errors for skipped steps', () => {
+  const result: TranscriptionResult = {
+    id: 't1',
+    status: 'completed',
+    utterances: [],
+    text: '',
+    language: 'de',
+    speaker_mappings: {},
+    summary: null,
+    protocol: null,
+  }
+
+  async function submitAndComplete() {
+    serve([{ ...bundle('B', null), translate_language: 'de' }])
+    vi.mocked(api.startTranscription).mockResolvedValue({ id: 't1', status: 'pending' })
+    useStore.setState({ activeBundleId: 'B' })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Run pipeline' }))
+    await waitFor(() => expect(api.startTranscription).toHaveBeenCalledTimes(1))
+
+    // In the real app, completion arrives on the status stream.
+    await act(async () => {
+      useStore.setState({ transcriptionStatus: 'completed', transcriptionResult: result })
+    })
+  }
+
+  it('notes a translation into the language the transcript is already in', async () => {
+    vi.mocked(api.translateTranscription).mockRejectedValue(
+      new ApiError(400, 'The transcript is already in German.', 'same_language'),
+    )
+    await submitAndComplete()
+
+    expect(screen.getByText('Pipeline notes:')).toBeInTheDocument()
+    expect(screen.getByText('Translation skipped: the transcript is already in German.')).toBeInTheDocument()
+    expect(screen.queryByText('Some pipeline steps failed:')).not.toBeInTheDocument()
+  })
+
+  it('still lists a translation the server rejects for another reason', async () => {
+    vi.mocked(api.translateTranscription).mockRejectedValue(new ApiError(500, 'LLM unavailable'))
+    await submitAndComplete()
+
+    expect(screen.getByText('Some pipeline steps failed:')).toBeInTheDocument()
+    expect(screen.getByText('Translate: LLM unavailable')).toBeInTheDocument()
+    expect(screen.queryByText('Pipeline notes:')).not.toBeInTheDocument()
   })
 })

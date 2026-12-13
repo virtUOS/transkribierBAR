@@ -344,7 +344,9 @@
   },
   "pipeline": {
     "translating": "Translating to {{language}}...",
-    "errors": "Some pipeline steps failed:"
+    "errors": "Some pipeline steps failed:",
+    "notes": "Pipeline notes:",
+    "sameLanguage": "Translation skipped: the transcript is already in {{language}}."
   },
   "languages": {
     "auto": "Auto-detect",

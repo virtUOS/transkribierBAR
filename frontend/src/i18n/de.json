@@ -344,7 +344,9 @@
   },
   "pipeline": {
     "translating": "Übersetze nach {{language}}...",
-    "errors": "Einige Pipeline-Schritte sind fehlgeschlagen:"
+    "errors": "Einige Pipeline-Schritte sind fehlgeschlagen:",
+    "notes": "Hinweise zur Pipeline:",
+    "sameLanguage": "Übersetzung übersprungen: Das Transkript ist bereits auf {{language}}."
   },
   "languages": {
     "auto": "Automatisch erkennen",

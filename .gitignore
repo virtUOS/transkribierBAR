@@ -17,3 +17,5 @@ examples/
 *.db
 .coverage
 htmlcov/
+
+backend/uv.lock
