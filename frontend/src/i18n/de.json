@@ -111,6 +111,11 @@
       "asr_failed": "Die Spracherkennung hat für diese Transkription einen Fehler gemeldet."
     },
     "delete": "Transkription löschen",
+    "rename": "Umbenennen",
+    "titleLabel": "Titel",
+    "fileNameLabel": "Dateiname",
+    "save": "Speichern",
+    "created": "Erstellt",
     "history": "Meine Transkriptionen",
     "doubleClickToRename": "Doppelklick zum Umbenennen",
     "archive": "Archivieren",

@@ -117,9 +117,8 @@ export const shots: ShotSpec[] = [
     marks: [
       [
         '[data-help="archive-title"] > span',
-        '[data-help="archive-title"] > button',
+        '[data-help="archive-edit"]',
         '[data-help="archive-filename"] > span',
-        '[data-help="archive-filename"] > button',
       ],
       '[data-help="archive-meta"]',
     ],

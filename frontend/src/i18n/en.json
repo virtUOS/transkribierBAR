@@ -111,6 +111,11 @@
       "asr_failed": "The speech recognition reported an error for this transcription."
     },
     "delete": "Delete transcription",
+    "rename": "Rename",
+    "titleLabel": "Title",
+    "fileNameLabel": "Filename",
+    "save": "Save",
+    "created": "Created",
     "history": "My Transcriptions",
     "doubleClickToRename": "Double-click to rename",
     "archive": "Archive",
