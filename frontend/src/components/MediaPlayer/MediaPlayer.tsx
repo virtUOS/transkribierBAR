@@ -1,4 +1,4 @@
-import { useEffect, useRef, useMemo, useState } from 'react'
+import { useEffect, useRef, useMemo, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import videojs from 'video.js'
 import videojsGerman from 'video.js/dist/lang/de.json'
@@ -50,6 +50,9 @@ export function MediaPlayer({ fileId, mediaType, hasVideo, onCollapsedChange }: 
   const playerRef = useRef<ReturnType<typeof videojs> | null>(null)
   const trackRef = useRef<HTMLTrackElement | null>(null)
   const blobUrlRef = useRef<string | null>(null)
+  // videoHeight / videoWidth, read at loadedmetadata. Defaults to video.js's own
+  // 16:9 fluid default so the player is already bounded before the metadata arrives.
+  const videoRatio = useRef(9 / 16)
   const setCurrentTime = useStore((s) => s.setCurrentTime)
   const seekTo = useStore((s) => s.seekTo)
   const setSeekTo = useStore((s) => s.setSeekTo)
@@ -60,6 +63,21 @@ export function MediaPlayer({ fileId, mediaType, hasVideo, onCollapsedChange }: 
   const [mediaNotFound, setMediaNotFound] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
 
+  // Constrain the video player's width so it never overflows the viewport height.
+  // video.js's fluid height equals the container width × the video's aspect ratio,
+  // so capping the width keeps the player within 30vh (and 960px), with no scroll.
+  // While collapsed/audio-only, let video.js size the compact player normally.
+  const applyPlayerSize = useCallback(() => {
+    const el = containerRef.current
+    const player = playerRef.current
+    if (!el || !player) return
+    if (player.audioOnlyMode()) {
+      el.style.width = ''
+      return
+    }
+    el.style.width = `min(calc(30vh / ${videoRatio.current}), 960px, 100%)`
+  }, [])
+
   const toggleCollapsed = () => {
     const next = !collapsed
     setCollapsed(next)
@@ -67,6 +85,7 @@ export function MediaPlayer({ fileId, mediaType, hasVideo, onCollapsedChange }: 
     const player = playerRef.current
     if (player) {
       player.audioOnlyMode(next)
+      applyPlayerSize()
     }
   }
 
@@ -130,6 +149,16 @@ export function MediaPlayer({ fileId, mediaType, hasVideo, onCollapsedChange }: 
 
     playerRef.current = player
 
+    // Bound the size now (using the 16:9 default) so the player is never huge
+    // before metadata loads, then refine once the real aspect ratio is known.
+    applyPlayerSize()
+    player.on('loadedmetadata', () => {
+      if (player.videoWidth() > 0 && player.videoHeight() > 0) {
+        videoRatio.current = player.videoHeight()! / player.videoWidth()!
+      }
+      applyPlayerSize()
+    })
+
     // Only dispose on actual unmount (component removed from DOM),
     // not on StrictMode's dev-only remount cycle
     return () => {
@@ -140,7 +169,7 @@ export function MediaPlayer({ fileId, mediaType, hasVideo, onCollapsedChange }: 
         blobUrlRef.current = null
       }
     }
-  }, [fileId, mediaType, hasVideo, mediaUrl, setCurrentTime, i18n])
+  }, [fileId, mediaType, hasVideo, mediaUrl, setCurrentTime, i18n, applyPlayerSize])
 
   // A language switch while the player is open relabels its controls
   useEffect(() => {
