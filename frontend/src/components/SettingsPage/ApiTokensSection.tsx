@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
+
 import { api } from '../../api/client'
 import type { ApiToken } from '../../api/types'
 import { useStore } from '../../store'
@@ -76,14 +78,16 @@ export function ApiTokensSection() {
     <div data-help="tokens" className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-white">{t('settings.apiTokens.title')}</h2>
-        <button
+        <Button
           type="button"
           data-help="token-create"
           onClick={() => setShowModal(true)}
-          className="text-sm bg-blue-600 hover:bg-blue-500 text-white rounded px-4 py-1.5"
+          variant="primary"
+          tone="blue"
+          className="rounded px-4 py-1.5"
         >
           {t('settings.apiTokens.createButton')}
-        </button>
+        </Button>
       </div>
 
       {error && (
@@ -140,15 +144,16 @@ export function ApiTokensSection() {
                 </div>
                 {/* Expired ones too: revoking clears their notice. */}
                 {status !== 'revoked' && (
-                  <button
+                  <Button
                     type="button"
                     data-help="token-revoke"
                     onClick={() => handleRevoke(token.id)}
                     disabled={revoking === token.id}
-                    className="text-sm text-red-400 hover:text-red-300 disabled:opacity-50 shrink-0"
+                    variant="danger"
+                    className="text-sm shrink-0"
                   >
                     {revoking === token.id ? t('settings.apiTokens.revoking') : t('settings.apiTokens.revoke')}
-                  </button>
+                  </Button>
                 )}
               </div>
             )

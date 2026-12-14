@@ -21,6 +21,7 @@ import { resolveModel } from './utils/models'
 import { leaveMessages } from './utils/leaveMessages'
 import { formatDate, parseServerDate } from './utils/format'
 import { pipelineTargetToRun, releaseStatus, whileTranscriptionOpen } from './utils/pipelineTarget'
+import { Button } from './components/Button'
 
 const RecorderPanel = lazy(() =>
   import('./components/Recorder').then((m) => ({ default: m.RecorderPanel }))
@@ -58,12 +59,13 @@ function BackButton() {
   }
 
   return (
-    <button
+    <Button
       onClick={handleClick}
-      className="flex items-center gap-1 px-6 py-2 text-sm text-gray-400 hover:text-white"
+      variant="text"
+      className="flex items-center gap-1 px-6 py-2 text-gray-400 hover:text-white"
     >
       &larr; {t('nav.backToTranscriptions')}
-    </button>
+    </Button>
   )
 }
 
@@ -122,16 +124,17 @@ export function DetailActions() {
   return (
     <div className="px-6 mt-1 flex items-center gap-3 text-sm">
       {!item.archived ? (
-        <button
+        <Button
           onClick={handleArchive}
-          className="flex items-center gap-1 text-gray-400 hover:text-blue-400 transition-colors"
+          variant="secondary"
+          className="flex items-center gap-1 px-6 py-0"
           title={t('transcription.archive')}
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
           </svg>
           {t('transcription.archive')}
-        </button>
+        </Button>
       ) : (
         <span className="flex items-center gap-1 text-blue-400 text-xs">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -140,16 +143,17 @@ export function DetailActions() {
           {t('transcription.archived')}
         </span>
       )}
-      <button
+      <Button
         onClick={handleDelete}
-        className="flex items-center gap-1 text-gray-400 hover:text-red-400 transition-colors"
+        variant="danger"
+        className="flex items-center gap-1 px-6 py-0"
         title={t('transcription.delete')}
       >
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
         </svg>
         {t('transcription.delete')}
-      </button>
+      </Button>
       {showSeafileSave && <SeafileSave transcriptionId={item.id} />}
       <span className={`text-xs ${parseServerDate(item.expires_at).getTime() - now < 24 * 60 * 60 * 1000 ? 'text-red-400' : 'text-gray-500'}`}>
         {t('transcription.expiresOn', { date: formatDate(item.expires_at, i18n.language) })}
@@ -715,12 +719,13 @@ function MainApp() {
                     <p key={i} className="text-red-400/80 text-xs">{err}</p>
                   ))}
                 </div>
-                <button
+                <Button
                   onClick={() => setPipelineErrors([])}
-                  className="text-red-400 hover:text-red-300 text-sm shrink-0 mt-0.5"
+                  variant="icon"
+                  className="shrink-0 mt-0.5"
                 >
                   ✕
-                </button>
+                </Button>
               </div>
             </div>
           )}

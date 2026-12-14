@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../../store'
 import { formatTime } from '../../utils/format'
 import type { SummaryChapter } from '../../api/types'
+import { Button } from '../Button'
 
 interface Props {
   chapter: SummaryChapter
@@ -22,27 +23,29 @@ export function ChapterCard({ chapter, index, onDelete }: Props) {
         </h3>
         <div className="flex items-center gap-2 shrink-0 ml-2">
           {hasTimestamp ? (
-            <button
+            <Button
               data-help="chapter-time"
               onClick={() => setSeekTo(chapter.start_time)}
-              className="text-xs text-blue-400 hover:text-blue-300"
+              variant="secondary"
+              className="text-xs px-1 py-0"
             >
               {formatTime(chapter.start_time)} — {formatTime(chapter.end_time)}
-            </button>
+            </Button>
           ) : (
             <span className="text-xs text-gray-500 italic">—</span>
           )}
           {onDelete && (
-            <button
+            <Button
               onClick={onDelete}
-              className="text-gray-500 hover:text-red-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+              variant="icon"
+              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity hover:text-red-400"
               title={t('analysis.removeChapter')}
               aria-label={t('analysis.removeChapter')}
             >
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
-            </button>
+            </Button>
           )}
         </div>
       </div>

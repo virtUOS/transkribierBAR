@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
+
 import { api } from '../../api/client'
 import type { Invitation } from '../../api/types'
 import { CreateInvitationModal } from './CreateInvitationModal'
@@ -57,13 +59,15 @@ export function InvitationsSection() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-white">{t('invitations.title')}</h2>
-        <button
+        <Button
           type="button"
           onClick={() => setShowModal(true)}
-          className="text-sm bg-blue-600 hover:bg-blue-500 text-white rounded px-4 py-1.5"
+          variant="primary"
+          tone="blue"
+          className="rounded px-4 py-1.5"
         >
           {t('invitations.create_button')}
-        </button>
+        </Button>
       </div>
 
       {error && (
@@ -103,14 +107,15 @@ export function InvitationsSection() {
                   </div>
                 </div>
                 {status === 'pending' && (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => handleRevoke(invitation.id)}
                     disabled={revoking === invitation.id}
-                    className="text-sm text-red-400 hover:text-red-300 disabled:opacity-50 shrink-0"
+                    variant="danger"
+                    className="text-sm shrink-0"
                   >
                     {t('invitations.revoke')}
-                  </button>
+                  </Button>
                 )}
               </div>
             )

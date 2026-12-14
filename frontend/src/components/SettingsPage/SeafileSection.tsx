@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
 import { api, ApiError } from '../../api/client'
 import type { SeafileConnection, SeafileConnectionRequest } from '../../api/types'
 import { useStore } from '../../store'
@@ -195,22 +196,25 @@ export function SeafileSection() {
         </fieldset>
 
         <div className="flex items-center gap-3">
-          <button
+          <Button
             type="submit"
             disabled={!canSubmit}
-            className="text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded px-4 py-1.5"
+            variant="primary"
+            tone="blue"
+            className="px-4 py-1.5 rounded"
           >
             {connected ? t('settings.seafile.saveChanges') : t('settings.seafile.connect')}
-          </button>
+          </Button>
           {connected && (
-            <button
+            <Button
               type="button"
               disabled={busy}
               onClick={disconnect}
-              className="text-sm text-red-400 hover:text-red-300 disabled:opacity-50 border border-gray-600 rounded px-4 py-1.5"
+              variant="danger"
+              className="px-4 py-1.5 rounded"
             >
               {t('settings.seafile.disconnect')}
-            </button>
+            </Button>
           )}
         </div>
       </form>

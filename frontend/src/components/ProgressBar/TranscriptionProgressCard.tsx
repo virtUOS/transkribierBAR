@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from '../../store'
 import { api } from '../../api/client'
 import { transcriptionErrorMessage } from '../../utils/transcriptionError'
+import { Button } from '../Button'
 
 // The detail header shows transcriptionTitle and the archive the history entry.
 // The user may have opened another transcription by the time the title comes.
@@ -178,12 +179,14 @@ export function TranscriptionProgressCard({
             <span className="text-red-200">{t('transcription.progress.uploadFailed')}</span>
           </div>
           {onTryAgain && (
-            <button
+            <Button
               onClick={onTryAgain}
-              className="px-3 py-1.5 bg-red-700 hover:bg-red-600 text-white rounded text-sm"
+              variant="primary"
+              tone="red"
+              className="px-3 py-1.5 rounded text-sm"
             >
               {t('transcription.progress.editSettings')}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -203,12 +206,14 @@ export function TranscriptionProgressCard({
             </div>
           </div>
           {onTryAgain && (
-            <button
+            <Button
               onClick={onTryAgain}
-              className="shrink-0 px-3 py-1.5 bg-red-700 hover:bg-red-600 text-white rounded text-sm"
+              variant="primary"
+              tone="red"
+              className="shrink-0 px-3 py-1.5 rounded text-sm"
             >
               {t('transcription.progress.tryAgain')}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -237,12 +242,14 @@ export function TranscriptionProgressCard({
             </div>
           </div>
           {onTryAgain && (
-            <button
+            <Button
               onClick={onTryAgain}
-              className="shrink-0 px-3 py-1.5 bg-red-700 hover:bg-red-600 text-white rounded text-sm"
+              variant="primary"
+              tone="red"
+              className="shrink-0 px-3 py-1.5 rounded text-sm"
             >
               {t('transcription.progress.tryAgain')}
-            </button>
+            </Button>
           )}
         </div>
       </div>

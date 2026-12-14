@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { RecorderState } from './useMediaRecorder'
+import { Button } from '../Button'
 
 interface RecorderControlsProps {
   state: RecorderState
@@ -49,61 +50,45 @@ export function RecorderControls({
       {/* Buttons */}
       <div className="flex gap-3">
         {state === 'idle' && (
-          <button
+          <Button
             data-help="record-start"
             onClick={onStart}
             disabled={startDisabled}
-            title={startDisabled ? startDisabledReason : undefined}
-            className="flex items-center gap-2 px-6 py-3 bg-red-600 hover:bg-red-700 disabled:bg-gray-700 disabled:cursor-not-allowed text-white rounded-lg font-medium transition-colors"
+            disabledReason={startDisabled ? startDisabledReason : undefined}
+            variant="primary"
+            tone="red"
+            className="px-6 py-3 flex items-center gap-2"
           >
             <span className="w-3 h-3 rounded-full bg-white" />
             {t('recorder.startRecording')}
-          </button>
+          </Button>
         )}
 
         {state === 'recording' && (
           <>
-            <button
-              onClick={onPause}
-              className="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white rounded-lg text-sm transition-colors"
-            >
+            <Button onClick={onPause} variant="primary" tone="neutral" className="px-4 py-2 rounded-lg">
               {t('recorder.pause')}
-            </button>
-            <button
-              onClick={onStop}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm transition-colors"
-            >
+            </Button>
+            <Button onClick={onStop} variant="primary" tone="blue" className="px-4 py-2 rounded-lg">
               {t('recorder.stop')}
-            </button>
-            <button
-              onClick={onDiscard}
-              className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-red-400 rounded-lg text-sm transition-colors"
-            >
+            </Button>
+            <Button onClick={onDiscard} variant="danger" className="px-4 py-2">
               {t('recorder.discard')}
-            </button>
+            </Button>
           </>
         )}
 
         {state === 'paused' && (
           <>
-            <button
-              onClick={onResume}
-              className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm transition-colors"
-            >
+            <Button onClick={onResume} variant="primary" tone="green" className="px-4 py-2 rounded-lg">
               {t('recorder.resume')}
-            </button>
-            <button
-              onClick={onStop}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm transition-colors"
-            >
+            </Button>
+            <Button onClick={onStop} variant="primary" tone="blue" className="px-4 py-2 rounded-lg">
               {t('recorder.stop')}
-            </button>
-            <button
-              onClick={onDiscard}
-              className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-red-400 rounded-lg text-sm transition-colors"
-            >
+            </Button>
+            <Button onClick={onDiscard} variant="danger" className="px-4 py-2">
               {t('recorder.discard')}
-            </button>
+            </Button>
           </>
         )}
 

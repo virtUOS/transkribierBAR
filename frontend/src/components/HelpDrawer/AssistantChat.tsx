@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
+
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { Components } from 'react-markdown'
@@ -99,14 +101,15 @@ export function AssistantChat() {
   return (
     <div className="flex flex-1 flex-col min-h-0">
       <div className="flex items-center justify-end px-6 pt-3">
-        <button
+        <Button
           type="button"
+          variant="text"
           onClick={startOver}
           disabled={messages.length === 0 && !error}
           className={`text-sm text-blue-400 hover:text-blue-300 underline disabled:opacity-40 disabled:no-underline rounded ${FOCUS_RING}`}
         >
           {t('help.assistant.newConversation')}
-        </button>
+        </Button>
       </div>
       <div ref={listRef} aria-busy={streaming} className="flex-1 overflow-y-auto px-6 py-3 space-y-3">
         {messages.length === 0 ? (
@@ -146,13 +149,14 @@ export function AssistantChat() {
         {error && (
           <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-400">
             <span>{t(`help.assistant.errors.${error}`)}</span>
-            <button
+            <Button
               type="button"
+              variant="text"
               onClick={() => void retry()}
               className={`text-blue-400 hover:text-blue-300 underline rounded ${FOCUS_RING}`}
             >
               {t('help.assistant.retry')}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -185,13 +189,15 @@ export function AssistantChat() {
             aria-label={t('help.assistant.placeholder')}
             className={`flex-1 resize-none bg-gray-800 text-white text-sm rounded border border-gray-700 px-3 py-2 aria-disabled:opacity-50 ${FOCUS_RING}`}
           />
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            tone="blue"
             disabled={streaming || draft.trim() === ''}
-            className={`bg-blue-600 hover:bg-blue-500 text-white text-sm rounded px-4 py-2 disabled:opacity-50 ${FOCUS_RING}`}
+            className={`px-4 py-2 rounded disabled:opacity-50 ${FOCUS_RING}`}
           >
             {t('help.assistant.send')}
-          </button>
+          </Button>
         </div>
         <div className="text-xs text-gray-400">
           <p>{t('help.assistant.noteModel')}</p>

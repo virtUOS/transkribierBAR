@@ -5,6 +5,7 @@ import { useStore } from '../store'
 import { allowNextUnload } from '../hooks/useBeforeUnloadWarning'
 import { tokensNeedingAttention } from '../utils/tokenExpiry'
 import { leaveMessages } from '../utils/leaveMessages'
+import { Button } from './Button'
 
 export function Header() {
   const { t, i18n } = useTranslation()
@@ -86,8 +87,7 @@ export function Header() {
     }
   }, [burgerOpen])
 
-  const buttonClass = 'text-sm text-gray-300 hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500'
-  const logoutButtonClass = 'text-sm text-red-400 hover:text-red-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500'
+  const textButton = 'px-1 py-0'
 
   const settingsLabel = (
     <>
@@ -114,35 +114,30 @@ export function Header() {
 
       {/* Desktop: inline button row */}
       <div className="hidden md:flex items-center gap-4">
-        <button
-          type="button"
-          onClick={openHelp}
-          aria-label={t('help.open')}
-          title={t('help.open')}
-          className={buttonClass}
-        >
+        <Button type="button" onClick={openHelp} aria-label={t('help.open')} title={t('help.open')} variant="text" className={`${textButton} text-gray-300 hover:text-white`}>
           ?
-        </button>
-        <button data-help="nav-presets" onClick={openPresets} className={buttonClass}>
+        </Button>
+        <Button data-help="nav-presets" onClick={openPresets} variant="text" className={`${textButton} text-gray-300 hover:text-white`}>
           {t('nav.presets')}
-        </button>
+        </Button>
         {showSettings && (
-          <button data-help="nav-settings" onClick={openSettings} title={settingsTitle} className={buttonClass}>
+          <Button data-help="nav-settings" onClick={openSettings} title={settingsTitle} variant="text" className={`${textButton} text-gray-300 hover:text-white`}>
             {settingsLabel}
-          </button>
+          </Button>
         )}
-        <button
+        <Button
           onClick={handleToggleLanguage}
-          className={buttonClass}
+          variant="text"
+          className={`${textButton} text-gray-300 hover:text-white`}
           title={i18n.language === 'de' ? 'Switch to English' : 'Auf Deutsch wechseln'}
           aria-label={i18n.language === 'de' ? 'Switch to English' : 'Auf Deutsch wechseln'}
         >
           {(i18n.language === 'de' ? 'en' : 'de').toUpperCase()}
-        </button>
+        </Button>
         {config?.logout_url && (
-          <button onClick={handleLogout} className={logoutButtonClass}>
+          <Button onClick={handleLogout} variant="text" className={`${textButton} text-red-400 hover:text-red-300`}>
             {t('common.logout')}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -150,14 +145,15 @@ export function Header() {
       <div className="md:hidden" ref={containerRef}>
         {/* The Settings item is inside the closed menu, so this button carries the mark
             too. Named by its text, not aria-label, so screen readers hear the mark. */}
-        <button
+        <Button
           type="button"
           onClick={() => setBurgerOpen((open) => !open)}
           title={settingsTitle}
           aria-expanded={burgerOpen}
           aria-haspopup="menu"
           aria-controls="header-mobile-menu"
-          className={`${buttonClass} relative`}
+          variant="icon"
+          className="relative"
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 6h16M4 12h16M4 18h16" />
@@ -169,57 +165,31 @@ export function Header() {
               <span className="sr-only">{t('nav.settingsAttention')}</span>
             </>
           )}
-        </button>
+        </Button>
         {burgerOpen && (
           <div
             id="header-mobile-menu"
             role="menu"
             className="absolute right-0 top-full mt-1 w-48 bg-gray-900 border border-gray-700 rounded-md shadow-lg z-40 flex flex-col py-2"
           >
-            <button
-              type="button"
-              role="menuitem"
-              onClick={openHelp}
-              className={`${buttonClass} text-left px-4 py-2`}
-            >
+            <Button type="button" role="menuitem" onClick={openHelp} variant="text" className="text-left text-gray-300 hover:text-white px-4 py-2">
               {t('help.open')}
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={openPresets}
-              className={`${buttonClass} text-left px-4 py-2`}
-            >
+            </Button>
+            <Button type="button" role="menuitem" onClick={openPresets} variant="text" className="text-left text-gray-300 hover:text-white px-4 py-2">
               {t('nav.presets')}
-            </button>
+            </Button>
             {showSettings && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={openSettings}
-                title={settingsTitle}
-                className={`${buttonClass} text-left px-4 py-2`}
-              >
+              <Button type="button" role="menuitem" onClick={openSettings} title={settingsTitle} variant="text" className="text-left text-gray-300 hover:text-white px-4 py-2">
                 {settingsLabel}
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={handleToggleLanguage}
-              className={`${buttonClass} text-left px-4 py-2`}
-            >
+            <Button type="button" role="menuitem" onClick={handleToggleLanguage} variant="text" className="text-left text-gray-300 hover:text-white px-4 py-2">
               {i18n.language === 'de' ? 'Switch to English' : 'Auf Deutsch wechseln'}
-            </button>
+            </Button>
             {config?.logout_url && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => { setBurgerOpen(false); handleLogout() }}
-                className={`${logoutButtonClass} text-left px-4 py-2`}
-              >
+              <Button type="button" role="menuitem" onClick={() => { setBurgerOpen(false); handleLogout() }} variant="text" className="text-left text-red-400 hover:text-red-300 px-4 py-2">
                 {t('common.logout')}
-              </button>
+              </Button>
             )}
           </div>
         )}

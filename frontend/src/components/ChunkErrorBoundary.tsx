@@ -1,4 +1,6 @@
 import { Component, type ReactNode } from 'react'
+import { Button } from './Button'
+
 
 interface Props {
   children: ReactNode
@@ -35,12 +37,14 @@ export class ChunkErrorBoundary extends Component<Props, State> {
           </svg>
           <span className="text-red-300 text-sm">{this.props.errorMessage}</span>
         </div>
-        <button
+        <Button
           onClick={this.handleReload}
-          className="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
+          variant="primary"
+          tone="blue"
+          className="px-4 py-2 rounded-lg"
         >
           {this.props.reloadLabel}
-        </button>
+        </Button>
       </div>
     )
   }

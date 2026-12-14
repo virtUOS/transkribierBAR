@@ -9,6 +9,7 @@ import { leaveMessages } from '../../utils/leaveMessages'
 import { isSeafileErrorCode, seafileErrorMessage } from '../../utils/seafileError'
 import { buildSeafileFiles } from '../../utils/seafileFiles'
 import type { TranscriptFormat } from '../../utils/transcriptFormats'
+import { Button } from '../Button'
 
 const POLL_MS = 2000
 // How many times to ask for the automatic copy that has not started yet: 3 minutes.
@@ -147,7 +148,6 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
   }
 
   const linkClass = 'text-blue-400 hover:underline'
-  const buttonClass = 'flex items-center gap-1 text-gray-400 hover:text-blue-400 transition-colors disabled:opacity-50 disabled:hover:text-gray-400'
 
   if (!connection.connected || connection.error_code) {
     return (
@@ -155,7 +155,7 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
         {connection.error_code && (
           <span className="text-xs text-red-400">{seafileErrorMessage(connection.error_code, t, name)}</span>
         )}
-        <button onClick={openSettings} className={buttonClass}>{t('seafile.save.connect', { name })}</button>
+        <Button onClick={openSettings} variant="secondary" className="px-1 py-0 hover:text-blue-400">{t('seafile.save.connect', { name })}</Button>
       </>
     )
   }
@@ -163,18 +163,21 @@ export function SeafileSave({ transcriptionId }: { transcriptionId: string }) {
   const failedCode = requestError ?? (exp?.status === 'failed' ? (exp.error_code ?? 'seafile_failed') : null)
   return (
     <>
-      <button
+      <Button
         data-help="seafile-save"
         onClick={handleSave}
         disabled={saving || busy || unsavedEdits}
-        title={unsavedEdits ? t('seafile.save.saveEditsFirst') : undefined}
-        className={buttonClass}
+        disabledReason={unsavedEdits ? t('seafile.save.saveEditsFirst') : undefined}
+        variant="secondary"
+        iconStart={
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+        }
+        className="px-1 py-0 hover:text-blue-400"
       >
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-        </svg>
         {t('seafile.save.button', { name })}
-      </button>
+      </Button>
       {(saving || busy) && <span className="text-xs text-gray-500">{t('seafile.save.saving', { name })}</span>}
       {!saving && !busy && failedCode && (
         <span className="text-xs text-red-400">{seafileErrorMessage(failedCode, t, name)}</span>

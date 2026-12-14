@@ -5,26 +5,27 @@ import { api } from '../../api/client'
 import { formatDate, parseServerDate } from '../../utils/format'
 import type { TranscriptionListItem } from '../../api/types'
 import { useModalDialog } from '../../hooks/useModalDialog'
+import { Button } from '../Button'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 function EditButton(props: React.ButtonHTMLAttributes<HTMLButtonElement> & { title: string }) {
   return (
-    <button {...props} className="text-gray-500 hover:text-gray-300 p-0.5 flex-shrink-0">
+    <Button {...props} variant="icon" className="p-0.5 flex-shrink-0 hover:text-gray-300">
       <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
       </svg>
-    </button>
+    </Button>
   )
 }
 
 function DeleteButton(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button {...props} className="text-gray-500 hover:text-red-400 p-0.5 flex-shrink-0">
+    <Button {...props} variant="icon" className="p-0.5 flex-shrink-0 hover:text-red-400">
       <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
       </svg>
-    </button>
+    </Button>
   )
 }
 
@@ -150,23 +151,24 @@ function EditNameDialog({ item, onClose }: { item: TranscriptionListItem; onClos
         </div>
 
         <div className="flex gap-2 justify-end">
-          <button
-            type="button"
+          <Button
             data-help="archive-edit-cancel"
             onClick={onClose}
-            className="text-sm text-gray-400 hover:text-white px-3 py-1.5"
+            variant="danger"
+            className="px-3 py-1.5"
           >
             {t('common.cancel')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             data-help="archive-edit-save"
             onClick={save}
             disabled={saving}
-            className="text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded px-4 py-1.5"
+            variant="primary"
+            tone="blue"
+            className="rounded px-4 py-1.5"
           >
             {saving ? '…' : t('transcription.save')}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -298,21 +300,25 @@ export function TranscriptionList() {
   return (
     <div data-help="archive" className="mx-6 my-4">
       <div className="flex items-center gap-3 mb-4">
-        <button
+        <Button
           data-help="new-upload"
           onClick={() => { reset(); setCurrentView('upload') }}
-          className="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
+          variant="primary"
+          tone="blue"
+          className="px-4 py-2"
         >
           + {t('nav.newUpload')}
-        </button>
+        </Button>
         {supportsRecording && (
-          <button
+          <Button
             data-help="new-recording"
             onClick={() => { reset(); setCurrentView('record') }}
-            className="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
+            variant="primary"
+            tone="blue"
+            className="px-4 py-2"
           >
             + {t('nav.newRecording')}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -324,20 +330,26 @@ export function TranscriptionList() {
           <div
             key={item.id}
             onClick={() => handleClick(item)}
-            className="w-full flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 px-3 py-2 bg-gray-800 rounded hover:bg-gray-700 text-sm text-left cursor-pointer"
+            className="w-full flex flex-col gap-2 px-3 py-2 bg-gray-800 rounded hover:bg-gray-700 text-sm text-left cursor-pointer"
           >
-            <span className="min-w-0 sm:flex-1">
-              <span data-help="archive-title" className="flex items-center gap-1">
+            <div className="flex items-center gap-1 min-w-0">
+              <span data-help="archive-title" className="flex items-center gap-1 min-w-0 flex-1">
                 <span className="text-gray-300 truncate">{item.title ?? item.original_filename}</span>
                 <EditButton data-help="archive-edit" onClick={(e) => handleEditOpen(e, item)} title={t('transcription.rename')} />
               </span>
+              {/* On mobile the trash sits top-right beside the title; on wider screens the meta row sits beside the title. */}
+              <DeleteButton
+                data-help="archive-delete"
+                onClick={(e) => handleDelete(e, item)}
+                title={t('transcription.delete')}
+              />
+            </div>
+            <div data-help="archive-meta" className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {item.title && (
                 <span data-help="archive-filename" className="flex items-center gap-1">
                   <span className="text-xs text-gray-500 truncate">{item.original_filename}</span>
                 </span>
               )}
-            </span>
-            <div data-help="archive-meta" className="flex items-center gap-2 flex-wrap">
               <span className="text-gray-500 text-xs">{item.model}</span>
               <span className={`text-xs px-2 py-0.5 rounded ${
                 item.status === 'completed' ? 'bg-green-900 text-green-300' :
@@ -362,8 +374,7 @@ export function TranscriptionList() {
                 className={`text-xs flex items-center gap-1 ${
                   parseServerDate(item.expires_at).getTime() - now < DAY_MS
                     ? 'text-red-400' : 'text-gray-500'
-                }`}
-              >
+                }`}>
                 <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -377,11 +388,6 @@ export function TranscriptionList() {
                 </span>
               )}
             </div>
-            <DeleteButton
-              data-help="archive-delete"
-              onClick={(e) => handleDelete(e, item)}
-              title={t('transcription.delete')}
-            />
           </div>
         ))}
       </div>
@@ -400,7 +406,7 @@ export function TranscriptionList() {
           <button
             type="button"
             onClick={() => useStore.getState().setHelpOpen(true, 'getting-started')}
-            className="text-sm text-blue-400 hover:text-blue-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 rounded"
+            className="text-sm text-blue-400 hover:text-blue-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 rounded px-1 py-0"
           >
             {t('help.emptyStateLink')} →
           </button>

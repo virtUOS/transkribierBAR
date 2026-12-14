@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useId, forwardRef } from 'react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
 import { useStore } from '../../store'
 import { formatTime, formatTimeMs, parseTimestamp } from '../../utils/format'
 import type { Utterance } from '../../api/types'
@@ -196,7 +197,7 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
             {!readOnly && (
               <>
                 {onAddRow && (
-                  <button
+                  <Button variant="icon"
                     onClick={(e) => { e.stopPropagation(); onAddRow(index) }}
                     className="opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity text-gray-500 hover:text-green-400 shrink-0"
                     title={t('editor.addRow')}
@@ -204,7 +205,7 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                     </svg>
-                  </button>
+                  </Button>
                 )}
               </>
             )}
@@ -214,7 +215,7 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
           <span className="inline-flex items-center gap-1">
             {renderCell('start', formatTime(utterance.start))}
             {!readOnly && editingField !== 'start' && (
-              <button
+              <Button variant="icon"
                 onClick={(e) => { e.stopPropagation(); cancelSeek(); startEdit('start', formatTimeMs(utterance.start)) }}
                 className="opacity-60 hover:opacity-100 transition-opacity text-gray-500 hover:text-blue-400 shrink-0"
                 title={t('editor.editTimestamp')}
@@ -222,7 +223,7 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                 </svg>
-              </button>
+              </Button>
             )}
           </span>
         </td>
@@ -230,7 +231,7 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
           <span className="inline-flex items-center gap-1">
             {renderCell('end', formatTime(utterance.end))}
             {!readOnly && editingField !== 'end' && (
-              <button
+              <Button variant="icon"
                 onClick={(e) => { e.stopPropagation(); cancelSeek(); startEdit('end', formatTimeMs(utterance.end)) }}
                 className="opacity-60 hover:opacity-100 transition-opacity text-gray-500 hover:text-blue-400 shrink-0"
                 title={t('editor.editTimestamp')}
@@ -238,7 +239,7 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                 </svg>
-              </button>
+              </Button>
             )}
           </span>
         </td>
@@ -254,7 +255,7 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
             )}
             {utterance.speaker && !readOnly && editingField !== 'speaker' && (
               <>
-                <button
+                <Button variant="icon"
                   onClick={(e) => { e.stopPropagation(); cancelSeek(); startEdit('speaker', speakerDisplay) }}
                   className="opacity-60 hover:opacity-100 transition-opacity text-gray-500 hover:text-blue-400 shrink-0"
                   title={t('editor.editSpeaker')}
@@ -262,9 +263,9 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                   </svg>
-                </button>
+                </Button>
                 {onEditSpeaker && (
-                  <button
+                  <Button variant="icon"
                     onClick={(e) => { e.stopPropagation(); cancelSeek(); onEditSpeaker(utterance.speaker!) }}
                     className="opacity-60 hover:opacity-100 transition-opacity text-gray-500 hover:text-blue-400 shrink-0"
                     title={t('editor.renameAllSpeaker')}
@@ -272,7 +273,7 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                     </svg>
-                  </button>
+                  </Button>
                 )}
               </>
             )}
@@ -324,7 +325,7 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
               )}
               {!readOnly && (
                 <>
-                  <button
+                  <Button variant="icon"
                     onClick={(e) => {
                       e.stopPropagation()
                       cancelSeek()
@@ -336,9 +337,9 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                     </svg>
-                  </button>
+                  </Button>
                   {!isLast && onMergeWithNext && (
-                    <button
+                    <Button variant="icon"
                       onClick={(e) => {
                         e.stopPropagation()
                         cancelSeek()
@@ -350,10 +351,10 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
                       <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 13l-7 7-7-7m14-8l-7 7-7-7" />
                       </svg>
-                    </button>
+                    </Button>
                   )}
                   {onAddRow && (
-                    <button
+                    <Button variant="icon"
                       onClick={(e) => { e.stopPropagation(); onAddRow(index) }}
                       className="sm:hidden opacity-60 hover:opacity-100 transition-opacity text-gray-500 hover:text-green-400 shrink-0 mt-0.5"
                       title={t('editor.addRow')}
@@ -361,10 +362,10 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
                       <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
                       </svg>
-                    </button>
+                    </Button>
                   )}
                   {onDeleteRow && (
-                    <button
+                    <Button variant="icon"
                       onClick={(e) => { e.stopPropagation(); if (confirm(t('editor.confirmDeleteRow'))) onDeleteRow(index) }}
                       className="opacity-60 hover:opacity-100 transition-opacity text-gray-500 hover:text-red-400 shrink-0 mt-0.5"
                       title={t('editor.deleteRow')}
@@ -372,7 +373,7 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
                       <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                       </svg>
-                    </button>
+                    </Button>
                   )}
                 </>
               )}

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+
 import { useStore } from '../../store'
 import { settingValues, visibleSections } from './helpSections'
 import type { HelpSectionId } from './helpSections'

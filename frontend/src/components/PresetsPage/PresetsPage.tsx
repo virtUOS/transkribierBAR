@@ -8,6 +8,7 @@ import { LanguageOptions } from '../LanguageOptions'
 import { SpeakerFields } from '../FileUpload/SpeakerFields'
 import { PromptBudgetNote } from '../FileUpload/PromptBudgetNote'
 import { isOverPromptBudget, usePromptBudget } from '../../hooks/usePromptBudget'
+import { Button } from '../Button'
 import type {
   TranscriptionPreset,
   TranscriptionPresetCreate,
@@ -136,12 +137,12 @@ function TranscriptionPresetsList() {
             </p>
           </div>
           <div className="flex gap-2 shrink-0">
-            <button data-help="preset-edit" onClick={() => openEdit(p)} className="text-sm text-blue-400 hover:text-blue-300">
+            <Button data-help="preset-edit" onClick={() => openEdit(p)} variant="secondary" className="text-sm px-1 py-0">
               {t('presets.edit')}
-            </button>
-            <button data-help="preset-delete" onClick={() => handleDelete(p.id)} className="text-sm text-red-400 hover:text-red-300">
+            </Button>
+            <Button data-help="preset-delete" onClick={() => handleDelete(p.id)} variant="danger" className="text-sm px-1 py-0">
               {t('presets.delete')}
-            </button>
+            </Button>
           </div>
         </div>
       ))}
@@ -224,29 +225,32 @@ function TranscriptionPresetsList() {
           </div>
           {saveError?.form === form && <p className="text-xs text-red-400">{saveError.message}</p>}
           <div className="flex gap-2 justify-end">
-            <button onClick={handleCancel} className="text-sm text-gray-400 hover:text-white px-3 py-1.5">
+            <Button onClick={handleCancel} variant="secondary" className="text-sm px-3 py-1.5">
               {t('common.cancel')}
-            </button>
-            <button
+            </Button>
+            <Button
               data-help="preset-save"
               onClick={handleSave}
               disabled={saving || !form.name.trim() || isOverPromptBudget(promptBudget)}
-              className="text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded px-4 py-1.5"
+              variant="primary"
+              tone="blue"
+              className="px-4 py-1.5 rounded"
             >
               {saving ? '…' : t('presets.save')}
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {!showForm && (
-        <button
+        <Button
           data-help="preset-new"
           onClick={openNew}
-          className="text-sm text-blue-400 hover:text-blue-300"
+          variant="secondary"
+          className="text-sm px-1 py-0"
         >
           + {t('presets.create')}
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -349,12 +353,12 @@ function AnalysisPresetsList() {
             </p>
           </div>
           <div className="flex gap-2 shrink-0">
-            <button data-help="preset-edit" onClick={() => openEdit(p)} className="text-sm text-blue-400 hover:text-blue-300">
+            <Button data-help="preset-edit" onClick={() => openEdit(p)} variant="secondary" className="text-sm px-1 py-0">
               {t('presets.edit')}
-            </button>
-            <button data-help="preset-delete" onClick={() => handleDelete(p.id)} className="text-sm text-red-400 hover:text-red-300">
+            </Button>
+            <Button data-help="preset-delete" onClick={() => handleDelete(p.id)} variant="danger" className="text-sm px-1 py-0">
               {t('presets.delete')}
-            </button>
+            </Button>
           </div>
         </div>
       ))}
@@ -407,25 +411,27 @@ function AnalysisPresetsList() {
             </div>
           )}
           <div className="flex gap-2 justify-end">
-            <button onClick={handleCancel} className="text-sm text-gray-400 hover:text-white px-3 py-1.5">
+            <Button onClick={handleCancel} variant="secondary" className="text-sm px-3 py-1.5">
               {t('common.cancel')}
-            </button>
-            <button
+            </Button>
+            <Button
               data-help="preset-save"
               onClick={handleSave}
               disabled={saving || !form.name.trim()}
-              className="text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded px-4 py-1.5"
+              variant="primary"
+              tone="blue"
+              className="px-4 py-1.5 rounded"
             >
               {saving ? '…' : t('presets.save')}
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {!showForm && (
-        <button data-help="preset-new" onClick={openNew} className="text-sm text-blue-400 hover:text-blue-300">
+        <Button data-help="preset-new" onClick={openNew} variant="secondary" className="text-sm px-1 py-0">
           + {t('presets.create')}
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -506,12 +512,12 @@ function RefinementPresetsList() {
             {p.context && <p className="text-xs text-gray-400 mt-0.5 truncate">{p.context}</p>}
           </div>
           <div className="flex gap-2 shrink-0">
-            <button data-help="preset-edit" onClick={() => openEdit(p)} className="text-sm text-blue-400 hover:text-blue-300">
+            <Button data-help="preset-edit" onClick={() => openEdit(p)} variant="secondary" className="text-sm px-1 py-0">
               {t('presets.edit')}
-            </button>
-            <button data-help="preset-delete" onClick={() => handleDelete(p.id)} className="text-sm text-red-400 hover:text-red-300">
+            </Button>
+            <Button data-help="preset-delete" onClick={() => handleDelete(p.id)} variant="danger" className="text-sm px-1 py-0">
               {t('presets.delete')}
-            </button>
+            </Button>
           </div>
         </div>
       ))}
@@ -539,25 +545,27 @@ function RefinementPresetsList() {
             />
           </div>
           <div className="flex gap-2 justify-end">
-            <button onClick={handleCancel} className="text-sm text-gray-400 hover:text-white px-3 py-1.5">
+            <Button onClick={handleCancel} variant="secondary" className="text-sm px-3 py-1.5">
               {t('common.cancel')}
-            </button>
-            <button
+            </Button>
+            <Button
               data-help="preset-save"
               onClick={handleSave}
               disabled={saving || !form.name.trim()}
-              className="text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded px-4 py-1.5"
+              variant="primary"
+              tone="blue"
+              className="px-4 py-1.5 rounded"
             >
               {saving ? '…' : t('presets.save')}
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {!showForm && (
-        <button data-help="preset-new" onClick={openNew} className="text-sm text-blue-400 hover:text-blue-300">
+        <Button data-help="preset-new" onClick={openNew} variant="secondary" className="text-sm px-1 py-0">
           + {t('presets.create')}
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -719,12 +727,12 @@ function BundlesList() {
                 >
                   ★
                 </button>
-                <button onClick={() => openEdit(b)} className="text-sm text-blue-400 hover:text-blue-300">
+                <Button onClick={() => openEdit(b)} variant="secondary" className="text-sm px-1 py-0">
                   {t('presets.edit')}
-                </button>
-                <button data-help="bundle-delete" onClick={() => handleDelete(b.id)} className="text-sm text-red-400 hover:text-red-300">
+                </Button>
+                <Button data-help="bundle-delete" onClick={() => handleDelete(b.id)} variant="danger" className="text-sm px-1 py-0">
                   {t('presets.delete')}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -795,25 +803,27 @@ function BundlesList() {
             </select>
           </div>
           <div className="flex gap-2 justify-end">
-            <button onClick={handleCancel} className="text-sm text-gray-400 hover:text-white px-3 py-1.5">
+            <Button onClick={handleCancel} variant="secondary" className="text-sm px-3 py-1.5">
               {t('common.cancel')}
-            </button>
-            <button
+            </Button>
+            <Button
               data-help="preset-save"
               onClick={handleSave}
               disabled={saving || !form.name.trim()}
-              className="text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded px-4 py-1.5"
+              variant="primary"
+              tone="blue"
+              className="px-4 py-1.5 rounded"
             >
               {saving ? '…' : t('presets.save')}
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
       {!showForm && (
-        <button data-help="bundle-new" onClick={openNew} className="text-sm text-blue-400 hover:text-blue-300">
+        <Button data-help="bundle-new" onClick={openNew} variant="secondary" className="text-sm px-1 py-0">
           + {t('presets.bundle.create')}
-        </button>
+        </Button>
       )}
     </div>
   )

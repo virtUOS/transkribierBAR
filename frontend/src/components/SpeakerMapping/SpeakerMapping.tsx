@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
+
 import { useStore } from '../../store'
 import { api, ApiError } from '../../api/client'
 
@@ -162,12 +164,12 @@ export function SpeakerMapping({ isOpen, onClose, focusSpeaker }: Props) {
         <p role="alert" className="text-xs text-red-400 mt-3">{applyError}</p>
       )}
       <div className="flex justify-end gap-3 mt-6">
-        <button onClick={onClose} className="px-4 py-1.5 text-sm text-gray-300 hover:text-white">
+        <Button onClick={onClose} variant="secondary" className="px-4 py-1.5 text-sm">
           {t('common.cancel')}
-        </button>
-        <button data-help="speaker-apply" onClick={handleApply} className="px-4 py-1.5 bg-blue-600 text-white text-sm rounded hover:bg-blue-500">
+        </Button>
+        <Button data-help="speaker-apply" onClick={handleApply} variant="primary" tone="blue" className="px-4 py-1.5 rounded">
           {t('editor.apply')}
-        </button>
+        </Button>
       </div>
     </section>
   )

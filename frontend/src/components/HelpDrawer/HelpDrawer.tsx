@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
 import { useStore } from '../../store'
 import { HelpSidebar } from './HelpSidebar'
 import { HelpContent } from './HelpContent'
@@ -121,15 +122,16 @@ export function HelpDrawer() {
           <h2 id="help-drawer-title" className="text-lg font-semibold text-white">
             {t('help.title')}
           </h2>
-          <button
+          <Button
             ref={closeButtonRef}
+            variant="icon"
             type="button"
             onClick={closeHelp}
             aria-label={t('help.close')}
             className="text-gray-400 hover:text-white text-xl leading-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 rounded"
           >
             ✕
-          </button>
+          </Button>
         </div>
         {assistantEnabled && (
           <div role="tablist" aria-label={t('help.title')} className="flex gap-1 px-6 pt-2 border-b border-gray-700">

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
+
 import { useStore } from '../../store'
 import { api, ApiError } from '../../api/client'
 import { SubtitleRow } from './SubtitleRow'
@@ -568,14 +570,15 @@ export function SubtitleEditor() {
             className="w-full bg-gray-700 text-gray-200 text-xs pl-7 pr-7 py-1.5 rounded border border-gray-600 focus:border-blue-500 focus:outline-none"
           />
           {searchQuery && (
-            <button
+            <Button
               onClick={clearSearch}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-200"
+              variant="icon"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:text-red-400"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
-            </button>
+            </Button>
           )}
         </div>
         <div className="flex gap-1">
@@ -627,31 +630,35 @@ export function SubtitleEditor() {
             <span role="alert" className="text-xs text-red-400">{saveError}</span>
           )}
           {dirty && (
-            <button
+            <Button
               onClick={handleDiscard}
               disabled={saving}
-              className="px-3 py-1 text-gray-400 text-xs rounded border border-gray-600 hover:text-white hover:border-gray-400 disabled:opacity-50"
+              variant="danger"
+              className="px-3 py-1 text-xs"
             >
               {t('editor.discardChanges')}
-            </button>
+            </Button>
           )}
           {result?.edited && (
-            <button
+            <Button
               onClick={handleRestoreOriginal}
               disabled={saving}
-              className="px-3 py-1 text-gray-400 text-xs rounded border border-gray-600 hover:text-white hover:border-gray-400 disabled:opacity-50"
+              variant="secondary"
+              className="px-3 py-1 text-xs"
             >
               {t('editor.restoreOriginal')}
-            </button>
+            </Button>
           )}
           {dirty && (
-            <button
+            <Button
               onClick={handleSave}
               disabled={saving}
-              className="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-500 disabled:opacity-50"
+              variant="primary"
+              tone="blue"
+              className="px-3 py-1 text-xs rounded"
             >
               {saving ? t('common.loading') : t('editor.saveChanges')}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -741,22 +748,24 @@ export function SubtitleEditor() {
                 </button>
               )}
               {translatedUtterances && (
-                <button
+                <Button
                   onClick={handleDeleteTranslation}
-                  className="px-2 py-1 text-xs text-gray-500 hover:text-red-400 border border-gray-700 rounded hover:border-red-700/50"
+                  variant="danger"
+                  className="px-2 py-1 text-xs"
                   title={t('editor.deleteTranslation')}
                 >
                   {t('editor.deleteTranslation')}
-                </button>
+                </Button>
               )}
               {refinementMetadata && (
-                <button
+                <Button
                   onClick={handleDeleteRefinement}
-                  className="px-2 py-1 text-xs text-gray-500 hover:text-red-400 border border-gray-700 rounded hover:border-red-700/50"
+                  variant="danger"
+                  className="px-2 py-1 text-xs"
                   title={t('editor.deleteRefinement')}
                 >
                   {t('editor.deleteRefinement')}
-                </button>
+                </Button>
               )}
             </div>
           </>
@@ -920,18 +929,21 @@ export function SubtitleEditor() {
               <p role="alert" className="text-xs text-red-400 mt-2">{t('editor.refinementFailed')}</p>
             )}
             <div className="flex justify-end gap-2 mt-4">
-              <button
+              <Button
                 onClick={() => { setShowRefineModal(false); setRefineContext(''); setRefineError(false) }}
                 disabled={refining}
-                className="px-3 py-1.5 text-xs text-gray-400 border border-gray-600 rounded hover:border-gray-500 hover:text-gray-200 disabled:opacity-50"
+                variant="secondary"
+                className="px-3 py-1.5 text-xs"
               >
                 {t('common.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
                 data-help="refine-submit"
                 onClick={handleRefine}
                 disabled={refining}
-                className="px-3 py-1.5 text-xs bg-amber-700/60 text-amber-200 border border-amber-700/50 rounded hover:bg-amber-700/80 disabled:opacity-50 flex items-center gap-1.5"
+                variant="primary"
+                tone="amber"
+                className="px-3 py-1.5 text-xs flex items-center gap-1.5"
               >
                 {refining && (
                   <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -940,7 +952,7 @@ export function SubtitleEditor() {
                   </svg>
                 )}
                 {refining ? t('editor.refining') : t('editor.refine')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -994,13 +1006,14 @@ export function SubtitleEditor() {
               <p role="alert" className="text-xs text-red-400 mt-2">{translateError}</p>
             )}
             <div className="flex justify-end gap-2 mt-4">
-              <button
+              <Button
                 onClick={() => { setShowTranslateModal(false); setTranslateError(null) }}
                 disabled={translating}
-                className="px-3 py-1.5 text-xs text-gray-400 border border-gray-600 rounded hover:border-gray-500 hover:text-gray-200 disabled:opacity-50"
+                variant="secondary"
+                className="px-3 py-1.5 text-xs"
               >
                 {t('common.cancel')}
-              </button>
+              </Button>
               <button
                 data-help="translate-submit"
                 onClick={handleTranslate}

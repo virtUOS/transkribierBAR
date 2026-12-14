@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
 import { api } from '../../api/client'
 import type { ApiTokenCreated } from '../../api/types'
 import { useStore } from '../../store'
@@ -82,23 +83,25 @@ export function CreateTokenModal({ onClose, onCreated }: Props) {
               {created.token}
             </div>
             <div className="flex gap-2 justify-end">
-              <button
+              <Button
                 type="button"
                 onClick={handleCopy}
                 aria-live="polite"
-                className={`text-sm rounded px-4 py-1.5 text-white transition-colors ${
-                  copied ? 'bg-green-600 hover:bg-green-500' : 'bg-gray-700 hover:bg-gray-600'
-                }`}
+                variant="primary"
+                tone={copied ? 'green' : 'neutral'}
+                className="rounded px-4 py-1.5"
               >
                 {copied ? t('settings.apiTokens.copied') : t('settings.apiTokens.copy')}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={handleDone}
-                className="text-sm bg-blue-600 hover:bg-blue-500 text-white rounded px-4 py-1.5"
+                variant="primary"
+                tone="blue"
+                className="rounded px-4 py-1.5"
               >
                 {t('settings.apiTokens.done')}
-              </button>
+              </Button>
             </div>
           </>
         ) : (
@@ -140,21 +143,24 @@ export function CreateTokenModal({ onClose, onCreated }: Props) {
             </div>
 
             <div className="flex gap-2 justify-end">
-              <button
+              <Button
                 type="button"
                 onClick={onClose}
-                className="text-sm text-gray-400 hover:text-white px-3 py-1.5"
+                variant="secondary"
+                className="px-3 py-1.5"
               >
                 {t('settings.apiTokens.cancel')}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 onClick={handleCreate}
                 disabled={submitting || !name.trim()}
-                className="text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded px-4 py-1.5"
+                variant="primary"
+                tone="blue"
+                className="rounded px-4 py-1.5"
               >
                 {submitting ? t('settings.apiTokens.creating') : t('settings.apiTokens.createCta')}
-              </button>
+              </Button>
             </div>
           </>
         )}

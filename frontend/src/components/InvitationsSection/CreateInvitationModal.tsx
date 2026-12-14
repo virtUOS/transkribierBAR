@@ -1,5 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
+
 import { useModalDialog } from '../../hooks/useModalDialog'
 
 interface Props {
@@ -57,21 +59,24 @@ export function CreateInvitationModal({ onClose, onSubmit }: Props) {
         </div>
 
         <div className="flex gap-2 justify-end">
-          <button
+          <Button
             type="button"
             onClick={onClose}
-            className="text-sm text-gray-400 hover:text-white px-3 py-1.5"
+            variant="secondary"
+            className="px-3 py-1.5"
           >
             {t('common.cancel')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={handleSubmit}
             disabled={submitting || !email.trim()}
-            className="text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded px-4 py-1.5"
+            variant="primary"
+            tone="blue"
+            className="rounded px-4 py-1.5"
           >
             {submitting ? t('common.submitting') : t('invitations.send')}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

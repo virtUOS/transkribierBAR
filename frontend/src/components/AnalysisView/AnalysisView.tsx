@@ -9,6 +9,7 @@ import { resultToText, resultToMarkdown, isSummaryShape, isProtocolShape } from 
 import { analysisErrorMessage } from '../../utils/analysisError'
 import { LanguageSelect } from '../LanguageSelect'
 import { PresetSelect } from '../PresetSelect/PresetSelect'
+import { Button } from '../Button'
 import type { AnalysisTemplate, ChapterHint } from '../../api/types'
 
 // Individual analysis card that loads its own data on expand
@@ -83,9 +84,6 @@ function AnalysisCard({ analysisId, transcriptionId, templates, baseName, onDele
     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
   )
 
-  const btnCopy = "px-4 py-1.5 text-sm rounded flex items-center gap-2 text-gray-300 bg-gray-700 hover:bg-gray-600"
-  const btnDownload = "px-4 py-1.5 text-sm rounded flex items-center gap-2 text-white bg-green-700 hover:bg-green-600"
-
   return (
     <div className="border border-gray-700 rounded-lg overflow-hidden">
       {/* Header — always visible */}
@@ -102,16 +100,18 @@ function AnalysisCard({ analysisId, transcriptionId, templates, baseName, onDele
         {meta?.llm_model && (
           <span className="text-xs text-gray-600 ml-auto mr-2">{meta.llm_model}</span>
         )}
-        <button
+        <Button
           data-help="analysis-delete"
+          variant="icon"
+          tone="neutral"
           onClick={(e) => { e.stopPropagation(); handleDelete() }}
-          className="text-gray-500 hover:text-red-400 transition-colors shrink-0"
           title={t('analysis.delete')}
+          className="shrink-0 hover:text-red-400"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
           </svg>
-        </button>
+        </Button>
       </div>
 
       {/* Expanded content */}
@@ -126,18 +126,18 @@ function AnalysisCard({ analysisId, transcriptionId, templates, baseName, onDele
           {!!result && (() => {
             const copyDownloadButtons = (extraClassName = '') => (
               <div data-help="analysis-actions" className={`flex justify-end gap-2 ${extraClassName}`.trim()}>
-                <button data-help="analysis-copy" onClick={() => handleCopy(resultToText(result, t), 'all')} className={btnCopy}>
+                <Button data-help="analysis-copy" onClick={() => handleCopy(resultToText(result, t), 'all')} variant="primary" tone="neutral" className="px-4 py-1.5 rounded flex items-center gap-2">
                   {copied === 'all' ? checkIcon : copyIcon}
                   {copied === 'all' ? t('editor.copied') : t('analysis.copyResult')}
-                </button>
-                <button onClick={() => downloadText(resultToText(result, t), `${baseName}_analysis.txt`)} className={btnDownload}>
+                </Button>
+                <Button onClick={() => downloadText(resultToText(result, t), `${baseName}_analysis.txt`)} variant="primary" tone="green" className="px-4 py-1.5 rounded flex items-center gap-2">
                   {downloadIcon}
                   TXT
-                </button>
-                <button data-help="analysis-download-md" onClick={() => downloadMarkdown(resultToMarkdown(result, t), `${baseName}_analysis.md`)} className={btnDownload}>
+                </Button>
+                <Button data-help="analysis-download-md" onClick={() => downloadMarkdown(resultToMarkdown(result, t), `${baseName}_analysis.md`)} variant="primary" tone="green" className="px-4 py-1.5 rounded flex items-center gap-2">
                   {downloadIcon}
                   Markdown
-                </button>
+                </Button>
               </div>
             )
             return (
@@ -473,7 +473,7 @@ export function AnalysisView() {
         <button
           data-help="analysis-new"
           onClick={() => setShowForm(true)}
-          className="w-full py-2.5 text-sm text-purple-400 hover:text-purple-300 border border-dashed border-gray-700 hover:border-purple-700 rounded-lg transition-colors"
+          className="w-full py-2.5 text-sm font-medium text-purple-400 hover:text-purple-300 transition-colors"
         >
           {t('analysis.newAnalysis')}
         </button>
@@ -487,7 +487,7 @@ export function AnalysisView() {
               <h3 className="text-sm font-medium text-gray-300">{t('analysis.newAnalysis')}</h3>
               <button
                 onClick={() => setShowForm(false)}
-                className="text-xs text-gray-500 hover:text-gray-300"
+                className="text-xs text-gray-400 hover:text-gray-300 transition-colors"
               >
                 {t('analysis.collapseForm')}
               </button>
@@ -569,15 +569,16 @@ export function AnalysisView() {
                         placeholder={t('editor.chapterDescription')}
                         className="flex-1 px-3 py-1.5 text-sm bg-gray-800 border border-gray-600 rounded text-gray-200 placeholder-gray-500"
                       />
-                      <button
+                      <Button
                         onClick={() => handleRemoveHint(i)}
-                        className="p-1.5 text-gray-400 hover:text-red-400"
+                        variant="icon"
                         title={t('editor.removeChapter')}
+                        className="p-1.5 hover:text-red-400"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                         </svg>
-                      </button>
+                      </Button>
                     </div>
                   ))}
                   <button
@@ -667,13 +668,15 @@ export function AnalysisView() {
                 </div>
               </div>
             )}
-            <button
+            <Button
               data-help="analysis-generate"
               onClick={handleGenerate}
-              className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-500 self-end"
+              variant="primary"
+              tone="purple"
+              className="px-6 py-2 rounded-lg self-end"
             >
               {t('analysis.generate')}
-            </button>
+            </Button>
           </div>
 
           {error && <p className="text-red-400 text-sm mt-2 text-center">{error}</p>}

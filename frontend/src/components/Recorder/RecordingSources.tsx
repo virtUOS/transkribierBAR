@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
 import { getSystemAudioSupport } from '../../utils/platformDetect'
 import { useDevicePermission } from '../../utils/devicePermissions'
 import { getMicrophoneCandidates, getSecondDeviceCandidates } from '../../utils/audioInputCandidates'
@@ -139,12 +140,14 @@ export function RecordingSources(props: RecordingSourcesProps) {
         <p className="text-red-200">{t('recorder.permissionDenied', { source: sourceLabel })}</p>
         <p className="text-red-400/80 mt-1">{t('recorder.permissionRecovery')}</p>
       </div>
-      <button
+      <Button
         onClick={onRetry}
-        className="shrink-0 px-2 py-1 bg-red-700 hover:bg-red-600 text-white rounded text-xs"
+        variant="primary"
+        tone="red"
+        className="shrink-0 px-2 py-1 text-xs rounded"
       >
         {t('recorder.permissionRetry')}
-      </button>
+      </Button>
     </div>
   )
 

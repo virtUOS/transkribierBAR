@@ -8,6 +8,7 @@ import { api } from '../../api/client'
 import { useStore } from '../../store'
 import { useScreenWakeLock } from '../../hooks/useScreenWakeLock'
 import { formatFileSize } from '../../utils/format'
+import { Button } from '../Button'
 
 export function RecorderPanel() {
   const { t } = useTranslation()
@@ -201,18 +202,21 @@ export function RecorderPanel() {
           <div className="flex items-center gap-3 flex-wrap">
             <span className="text-red-400 text-lg" aria-hidden="true">!</span>
             <span className="text-red-300 text-sm flex-1">{uploadError}</span>
-            <button
+            <Button
               onClick={() => { setUploadError(null); autoUploadedRef.current = false }}
-              className="px-3 py-1 bg-blue-600 hover:bg-blue-500 text-white text-xs rounded"
+              variant="primary"
+              tone="blue"
+              className="px-3 py-1 text-xs rounded"
             >
               {t('recorder.permissionRetry')}
-            </button>
-            <button
+            </Button>
+            <Button
               onClick={discard}
-              className="px-3 py-1 border border-gray-600 hover:border-red-500 text-red-400 text-xs rounded"
+              variant="danger"
+              className="px-3 py-1 text-xs rounded"
             >
               {t('recorder.discard')}
-            </button>
+            </Button>
           </div>
         </div>
       )}

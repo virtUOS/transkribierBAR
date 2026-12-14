@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
 
 interface PresetItem {
   id: string
@@ -55,21 +56,22 @@ export function PresetSelect({ presets, selectedId, onSelect, onSave, placeholde
             className="bg-gray-700 text-white text-sm rounded px-2 py-1 w-36"
             autoFocus
           />
-          <button onClick={handleSave} disabled={saveDisabled} className="text-green-400 hover:text-green-300 disabled:opacity-50 text-sm px-1">
+          <Button onClick={handleSave} disabled={saveDisabled} variant="primary" tone="green" className="px-1">
             ✓
-          </button>
-          <button onClick={() => setShowSave(false)} className="text-gray-400 hover:text-gray-300 text-sm px-1">
+          </Button>
+          <Button onClick={() => setShowSave(false)} variant="icon" className="px-1 hover:text-red-400">
             ✕
-          </button>
+          </Button>
         </div>
       ) : (
-        <button
+        <Button
           onClick={() => setShowSave(true)}
           disabled={saveDisabled}
-          className="text-xs text-blue-400 hover:text-blue-300 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+          variant="secondary"
+          className="px-1 py-0 whitespace-nowrap"
         >
           {t('presets.saveAs')}
-        </button>
+        </Button>
       )}
     </div>
   )

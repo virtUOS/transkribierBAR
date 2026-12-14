@@ -3,6 +3,7 @@ import { useStore } from '../../store'
 import { useTranslation } from 'react-i18next'
 import { downloadText } from '../../utils/format'
 import { generateJson, generateSrt, generateTxt, generateVtt, getSpeakerLabel } from '../../utils/transcriptFormats'
+import { Button } from '../Button'
 
 interface Props {
   format: string
@@ -64,19 +65,16 @@ export function FormatViewer({ format }: Props) {
   const downloadIcon = (
     <svg aria-hidden="true" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
   )
-  const btnCopy = "px-4 py-1.5 text-sm rounded flex items-center gap-2 text-gray-300 bg-gray-700 hover:bg-gray-600"
-  const btnDownload = "px-4 py-1.5 text-sm rounded flex items-center gap-2 text-white bg-green-700 hover:bg-green-600"
-
   return (
     <div>
       <div data-help="format-actions" className="flex justify-end gap-2 mb-2">
-        <button data-help="format-copy" onClick={handleCopy} className={btnCopy}>
+        <Button data-help="format-copy" onClick={handleCopy} variant="primary" tone="neutral" className="px-4 py-1.5 rounded flex items-center gap-2">
           {copied ? checkIcon : copyIcon}
           {copied ? t('editor.copied') : t('editor.copy')}
-        </button>
-        <button data-help="format-download" onClick={handleDownload} className={btnDownload}>
+        </Button>
+        <Button data-help="format-download" onClick={handleDownload} variant="primary" tone="green" className="px-4 py-1.5 rounded flex items-center gap-2">
           {downloadIcon} {t('editor.download')} {format.toUpperCase()}
-        </button>
+        </Button>
       </div>
       <div data-help="format-preview" className="overflow-auto max-h-96 bg-gray-900 rounded border border-gray-700">
         <textarea

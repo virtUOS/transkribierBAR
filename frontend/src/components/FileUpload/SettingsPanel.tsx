@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Button } from '../Button'
+
 import { useStore } from '../../store'
 import { api, ApiError } from '../../api/client'
 import { LanguageSelect } from '../LanguageSelect'
@@ -180,13 +182,14 @@ export function SettingsPanel({ values, onChange, saveError = null, promptBudget
           />
         </fieldset>
 
-        <button
+        <Button
           data-help="upload-advanced-toggle"
+          variant="secondary"
           onClick={() => onChange({ showAdvanced: !values.showAdvanced })}
-          className="ml-auto self-end text-sm text-blue-400 hover:text-blue-300 py-1.5 shrink-0"
+          className="ml-auto self-end text-sm py-1.5 shrink-0"
         >
           {t('settings.advancedOptions')} {values.showAdvanced ? '▲' : '▼'}
-        </button>
+        </Button>
       </div>
 
       {shownError && (
