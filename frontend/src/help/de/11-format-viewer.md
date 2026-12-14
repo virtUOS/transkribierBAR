@@ -11,15 +11,16 @@ Neben **Untertitel** hat die Detailansicht die Reiter **SRT**, **VTT**, **JSON**
 
 Äußerungen ohne sprechende Person erscheinen ohne Namen.
 
-## Herunterladen
+## Kopieren und Herunterladen
 
-Jeder Format-Reiter hat eine Vorschau und eine Schaltfläche zum Herunterladen.
+Jeder Format-Reiter hat eine Vorschau und oben rechts zwei Schaltflächen: eine zum Kopieren und eine zum Herunterladen.
 
-![Der Reiter „SRT“ mit der Vorschau und der Schaltfläche zum Herunterladen; nummerierte Markierungen heben die Bedienelemente hervor](shots/formats.png)
+![Der Reiter „SRT" mit der Vorschau und den Schaltflächen zum Kopieren und Herunterladen; nummerierte Markierungen heben die Bedienelemente hervor](shots/formats.png)
 
 1. Der Reiter **SRT**. **VTT**, **JSON** und **TXT** funktionieren genauso.
 2. Die Vorschau, die Sie nicht ändern können.
-3. **Herunterladen SRT** speichert die Datei. Dieselbe Schaltfläche steht auch unter der Vorschau.
+3. **Kopieren** übernimmt den Vorschautext in die Zwischenablage.
+4. **Herunterladen SRT** speichert die Datei.
 
 Die Datei bekommt den Namen der Aufnahme ohne Endung plus Dateiendung des Formats, etwa `Vorlesung.srt`. Fehlt der Name, heißt die Datei `transcription.srt`.
 

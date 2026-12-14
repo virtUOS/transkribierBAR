@@ -132,4 +132,20 @@ describe('FormatViewer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download VTT' }))
     expect(downloadText).toHaveBeenCalledWith(expect.stringMatching(/^WEBVTT/), 'transcription.vtt')
   })
+
+  it('renders exactly one download and one copy button above the preview', () => {
+    setup()
+    render(<FormatViewer format="srt" />)
+    expect(screen.getAllByRole('button', { name: 'Download SRT' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(1)
+  })
+
+  it('copies the preview text to the clipboard', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    setup()
+    render(<FormatViewer format="txt" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(writeText).toHaveBeenCalledWith(content())
+  })
 })
