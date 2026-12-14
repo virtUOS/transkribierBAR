@@ -55,9 +55,6 @@ export function FormatViewer({ format }: Props) {
 
   return (
     <div>
-      <div className="flex justify-end mb-2">
-        {downloadBtn}
-      </div>
       <div data-help="format-preview" className="overflow-auto max-h-96 bg-gray-900 rounded border border-gray-700">
         <textarea
           value={content}

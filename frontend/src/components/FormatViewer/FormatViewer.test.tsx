@@ -121,7 +121,7 @@ describe('FormatViewer', () => {
     setup({ file: { id: 'f1', original_filename: 'meeting.final.mp4', file_size: 1 } })
     render(<FormatViewer format="srt" />)
     const buttons = screen.getAllByRole('button', { name: 'Download SRT' })
-    expect(buttons).toHaveLength(2)
+    expect(buttons).toHaveLength(1)
     fireEvent.click(buttons[0])
     expect(downloadText).toHaveBeenCalledWith(content(), 'meeting.final.srt')
   })
@@ -129,7 +129,7 @@ describe('FormatViewer', () => {
   it('downloads as "transcription" when no file is known', () => {
     setup()
     render(<FormatViewer format="vtt" />)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Download VTT' })[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Download VTT' }))
     expect(downloadText).toHaveBeenCalledWith(expect.stringMatching(/^WEBVTT/), 'transcription.vtt')
   })
 })
