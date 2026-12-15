@@ -3,6 +3,7 @@ import logging
 import traceback
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 
 from app.database import get_db
 from app.dependencies import get_current_user
@@ -110,9 +111,13 @@ async def translate_transcription(
         # so only reject when the two are known to match.
         source_language = row["language"]
         if source_language and source_language == body.target_language:
-            raise HTTPException(
+            # The code is for the frontend, which shows its own localized text.
+            return JSONResponse(
                 status_code=400,
-                detail=f"The transcript is already in {_language_name(source_language)}.",
+                content={
+                    "detail": f"The transcript is already in {_language_name(source_language)}.",
+                    "code": "same_language",
+                },
             )
 
         try:

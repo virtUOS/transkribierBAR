@@ -303,6 +303,7 @@ function MainApp() {
   const pipelineTargetRef = useRef(new Map<string, string>())
   const [pipelineStatus, setPipelineStatus] = useState<PipelineStatus | null>(null)
   const [pipelineErrors, setPipelineErrors] = useState<string[]>([])
+  const [pipelineNotes, setPipelineNotes] = useState<string[]>([])
 
   // Clear pipeline progress when a new transcription starts
   const [prevTranscriptionStatus, setPrevTranscriptionStatus] = useState(transcriptionStatus)
@@ -311,6 +312,7 @@ function MainApp() {
     if (transcriptionStatus && transcriptionStatus !== 'completed') {
       setPipelineStatus(null)
       setPipelineErrors([])
+      setPipelineNotes([])
     }
   }
 
@@ -344,6 +346,9 @@ function MainApp() {
 
     const run = async () => {
       const errors: string[] = []
+      // No-op steps the server declined on purpose (e.g. translating into the
+      // transcript's own language): noted, not failed.
+      const notes: string[] = []
       // The user may open another transcription while the server-side steps run.
       const whenOpen = whileTranscriptionOpen(transcriptionId, () => useStore.getState().transcriptionId)
       // The status line is shared by overlapping runs, so a run clears only the status it set.
@@ -411,12 +416,17 @@ function MainApp() {
             })
           })
         } catch (e) {
-          errors.push(`${t('editor.translate')}: ${e instanceof Error ? e.message : String(e)}`)
+          if (e instanceof ApiError && e.code === 'same_language') {
+            notes.push(t('pipeline.sameLanguage', { language: t(`languages.${hasTranslation}`) }))
+          } else {
+            errors.push(`${t('editor.translate')}: ${e instanceof Error ? e.message : String(e)}`)
+          }
         }
       }
 
       releaseMine()
       if (errors.length > 0) ifOpen(() => setPipelineErrors(errors))
+      if (notes.length > 0) ifOpen(() => setPipelineNotes(notes))
     }
 
     run()
@@ -704,6 +714,24 @@ function MainApp() {
                 pipelineStatus.step === 'translate' ? 'text-purple-200' :
                 'text-blue-200'
               }`}>{t(pipelineStatus.key, pipelineStatus.params ?? {})}</span>
+            </div>
+          )}
+          {pipelineNotes.length > 0 && (
+            <div className="mx-6 my-2 px-4 py-2 bg-amber-900/30 rounded-lg border border-amber-700/50">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-amber-200 text-sm font-medium mb-1">{t('pipeline.notes')}</p>
+                  {pipelineNotes.map((note, i) => (
+                    <p key={i} className="text-amber-200/80 text-xs">{note}</p>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setPipelineNotes([])}
+                  className="text-amber-400 hover:text-amber-300 text-sm shrink-0 mt-0.5"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
           )}
           {pipelineErrors.length > 0 && (

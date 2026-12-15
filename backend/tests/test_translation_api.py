@@ -190,6 +190,7 @@ async def test_translate_rejects_the_transcripts_own_language():
 
     assert resp.status_code == 400
     assert "already" in resp.json()["detail"].lower()
+    assert resp.json()["code"] == "same_language"
 
 
 @pytest.mark.asyncio
