@@ -15,7 +15,7 @@ Neben **Untertitel** hat die Detailansicht die Reiter **SRT**, **VTT**, **JSON**
 
 Jeder Format-Reiter hat eine Vorschau und oben rechts zwei Schaltflächen: eine zum Kopieren und eine zum Herunterladen.
 
-![Der Reiter „SRT" mit der Vorschau und den Schaltflächen zum Kopieren und Herunterladen; nummerierte Markierungen heben die Bedienelemente hervor](shots/formats.png)
+![Der Reiter „SRT“ mit der Vorschau und den Schaltflächen zum Kopieren und Herunterladen; nummerierte Markierungen heben die Bedienelemente hervor](shots/formats.png)
 
 1. Der Reiter **SRT**. **VTT**, **JSON** und **TXT** funktionieren genauso.
 2. Die Vorschau, die Sie nicht ändern können.

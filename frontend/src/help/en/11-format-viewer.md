@@ -13,7 +13,7 @@ Utterances without a speaker appear without a name.
 
 ## Copying and downloading
 
-Each format tab has a preview and two buttons in the top right: a **Copy** button and a **Download** button. **VTT**, **JSON** and **TXT** work the same way.
+Each format tab has a preview and two buttons in the top right: one to copy and one to download.
 
 ![The SRT tab with the preview and the Copy and Download buttons; numbered markers highlight the controls](shots/formats.png)
 
