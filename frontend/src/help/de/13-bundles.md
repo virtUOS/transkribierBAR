@@ -14,7 +14,7 @@ Die Schritte laufen immer in dieser Reihenfolge: **Transkription, Verfeinerung, 
 
 Ihr Browser startet diese Schritte nacheinander. Bleiben Sie auf der Seite, bis sie fertig sind. Gibt es dann eine Verfeinerung, verwenden Analyse und Übersetzung sie, sonst das Original. Das Original können Sie in einem Paket nicht wählen.
 
-Ist die Transkription fertig, öffnet sich die Detailansicht. Ein Streifen über dem Editor zeigt den aktuellen Schritt, zum Beispiel **Übersetze nach Englisch...**. Schlägt ein Schritt fehl, laufen die übrigen trotzdem. Danach listet die Meldung **Einige Pipeline-Schritte sind fehlgeschlagen:** auf, was schiefgegangen ist. Das Kreuz schließt sie. Ein Schritt, dessen Voreinstellung Sie inzwischen gelöscht haben, wird übersprungen.
+Ist die Transkription fertig, öffnet sich die Detailansicht. Ein Streifen über dem Editor zeigt den aktuellen Schritt, zum Beispiel **Übersetze nach Englisch...**. Schlägt ein Schritt fehl, laufen die übrigen trotzdem. Danach listet die Meldung **Einige Pipeline-Schritte sind fehlgeschlagen:** auf, was schiefgegangen ist. Das Kreuz schließt sie. Übersetzt das Paket in die Sprache, die als **Sprache für die Transkription** gewählt war, wird die Übersetzung übersprungen; die Meldung **Hinweise zur Pipeline:** sagt das, und das Kreuz schließt sie. Bei **Automatisch erkennen** wird übersetzt. Ein Schritt, dessen Voreinstellung Sie inzwischen gelöscht haben, wird übersprungen.
 
 ## Paket erstellen
 

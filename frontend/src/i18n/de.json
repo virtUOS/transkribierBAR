@@ -159,6 +159,7 @@
     "speakerNames": "Namen der Sprechenden",
     "export": "Exportieren",
     "download": "Herunterladen",
+    "copy": "Kopieren",
     "saveChanges": "Änderungen speichern",
     "restoreOriginal": "Original wiederherstellen",
     "confirmRestore": "Die ursprüngliche Transkription in den Editor laden? Ungespeicherte Änderungen werden verworfen. Ihre gespeicherte Fassung wird erst ersetzt, wenn Sie auf „Änderungen speichern“ klicken.",
@@ -349,7 +350,9 @@
   },
   "pipeline": {
     "translating": "Übersetze nach {{language}}...",
-    "errors": "Einige Pipeline-Schritte sind fehlgeschlagen:"
+    "errors": "Einige Pipeline-Schritte sind fehlgeschlagen:",
+    "notes": "Hinweise zur Pipeline:",
+    "sameLanguage": "Übersetzung übersprungen: Das Transkript ist bereits auf {{language}}."
   },
   "languages": {
     "auto": "Automatisch erkennen",

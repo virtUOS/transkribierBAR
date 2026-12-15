@@ -121,7 +121,7 @@ describe('FormatViewer', () => {
     setup({ file: { id: 'f1', original_filename: 'meeting.final.mp4', file_size: 1 } })
     render(<FormatViewer format="srt" />)
     const buttons = screen.getAllByRole('button', { name: 'Download SRT' })
-    expect(buttons).toHaveLength(2)
+    expect(buttons).toHaveLength(1)
     fireEvent.click(buttons[0])
     expect(downloadText).toHaveBeenCalledWith(content(), 'meeting.final.srt')
   })
@@ -129,7 +129,23 @@ describe('FormatViewer', () => {
   it('downloads as "transcription" when no file is known', () => {
     setup()
     render(<FormatViewer format="vtt" />)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Download VTT' })[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Download VTT' }))
     expect(downloadText).toHaveBeenCalledWith(expect.stringMatching(/^WEBVTT/), 'transcription.vtt')
+  })
+
+  it('renders exactly one download and one copy button above the preview', () => {
+    setup()
+    render(<FormatViewer format="srt" />)
+    expect(screen.getAllByRole('button', { name: 'Download SRT' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(1)
+  })
+
+  it('copies the preview text to the clipboard', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    setup()
+    render(<FormatViewer format="txt" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(writeText).toHaveBeenCalledWith(content())
   })
 })

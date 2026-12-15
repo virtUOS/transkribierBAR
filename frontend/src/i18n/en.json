@@ -159,6 +159,7 @@
     "speakerNames": "Speaker Names",
     "export": "Export",
     "download": "Download",
+    "copy": "Copy",
     "saveChanges": "Save changes",
     "restoreOriginal": "Restore original",
     "confirmRestore": "Load the original transcription into the editor? Unsaved changes will be discarded. Your saved version is only replaced when you click Save changes.",
@@ -349,7 +350,9 @@
   },
   "pipeline": {
     "translating": "Translating to {{language}}...",
-    "errors": "Some pipeline steps failed:"
+    "errors": "Some pipeline steps failed:",
+    "notes": "Pipeline notes:",
+    "sameLanguage": "Translation skipped: the transcript is already in {{language}}."
   },
   "languages": {
     "auto": "Auto-detect",

@@ -14,7 +14,7 @@ The steps always run in this order: **transcription, refinement, analysis, trans
 
 Your browser starts these steps, one after another. Stay on the page until they have finished. If a refinement exists by then, analysis and translation use it, otherwise the original. You cannot choose the original in a bundle.
 
-When the transcription is finished, the detail view opens. A strip above the editor shows the current step, for example **Translating to English...**. If a step fails, the others still run. Afterwards the message **Some pipeline steps failed:** lists what went wrong. The cross closes it. A step whose preset you have deleted in the meantime is skipped.
+When the transcription is finished, the detail view opens. A strip above the editor shows the current step, for example **Translating to English...**. If a step fails, the others still run. Afterwards the message **Some pipeline steps failed:** lists what went wrong. The cross closes it. If the bundle translates into the language that was chosen as the **Transcription language**, the translation is skipped; the message **Pipeline notes:** says so, and the cross closes it. With **Auto-detect**, the translation runs. A step whose preset you have deleted in the meantime is skipped.
 
 ## Creating a bundle
 
