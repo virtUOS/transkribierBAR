@@ -317,9 +317,9 @@ export const shots: ShotSpec[] = [
       await page.locator('[data-help="format-preview"]').waitFor()
       await rest(page)
     },
-    clip: ['[data-help="tab-srt"]', '[data-help="format-preview"] + div'],
+    clip: ['[data-help="tab-srt"]', '[data-help="format-actions"]', '[data-help="format-preview"]'],
     pad: [10, PAD, PAD, PAD],
-    marks: ['[data-help="tab-srt"]', '[data-help="format-preview"]', '[data-help="format-download"]'],
+    marks: ['[data-help="tab-srt"]', '[data-help="format-preview"]', '[data-help="format-copy"]', '[data-help="format-download"]'],
   },
   {
     id: 'presets',

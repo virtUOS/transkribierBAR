@@ -11,15 +11,16 @@ Next to **Subtitles**, the detail view has the tabs **SRT**, **VTT**, **JSON** a
 
 Utterances without a speaker appear without a name.
 
-## Downloading
+## Copying and downloading
 
-Each format tab has a preview and a download button.
+Each format tab has a preview and two buttons in the top right: one to copy and one to download.
 
-![The SRT tab with the preview and the download button; numbered markers highlight the controls](shots/formats.png)
+![The SRT tab with the preview and the Copy and Download buttons; numbered markers highlight the controls](shots/formats.png)
 
 1. The **SRT** tab. **VTT**, **JSON** and **TXT** work the same way.
 2. The preview, which you cannot change.
-3. **Download SRT** saves the file. The same button appears below the preview.
+3. **Copy** copies the preview text to the clipboard.
+4. **Download SRT** saves the file.
 
 The file gets the recording's name without its extension plus the file extension of the format, such as `Lecture.srt`. If the name is missing, the file is called `transcription.srt`.
 
