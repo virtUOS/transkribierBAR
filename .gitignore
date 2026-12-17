@@ -18,4 +18,5 @@ examples/
 .coverage
 htmlcov/
 
+**/node_modules/**
 backend/uv.lock

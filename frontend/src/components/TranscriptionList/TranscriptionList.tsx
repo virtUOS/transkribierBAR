@@ -41,6 +41,7 @@ function EditNameDialog({ item, onClose }: { item: TranscriptionListItem; onClos
     ? '.' + item.original_filename.split('.').pop()
     : ''
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const setHistory = useStore((s) => s.setTranscriptionHistory)
   const setFile = useStore((s) => s.setFile)
@@ -48,6 +49,7 @@ function EditNameDialog({ item, onClose }: { item: TranscriptionListItem; onClos
   const transcriptionId = useStore((s) => s.transcriptionId)
   const file = useStore((s) => s.file)
 
+  const headingId = useId()
   const titleId = useId()
   const fileId = useId()
   const titleRef = useRef<HTMLInputElement>(null)
@@ -58,6 +60,7 @@ function EditNameDialog({ item, onClose }: { item: TranscriptionListItem; onClos
   async function save() {
     if (saving) return
     setSaving(true)
+    setError(null)
     let failed = false
     try {
       const trimmedTitle = title.trim()
@@ -65,26 +68,27 @@ function EditNameDialog({ item, onClose }: { item: TranscriptionListItem; onClos
       const oldTitle = item.title
       const oldFilename = item.original_filename
 
-      // Title.
-      if (trimmedTitle !== oldTitle) {
+      // Title (an empty title means "no title", so it is never sent).
+      if (trimmedTitle && trimmedTitle !== (oldTitle ?? '')) {
         setHistory(useStore.getState().transcriptionHistory.map((h) =>
           h.id === item.id ? { ...h, title: trimmedTitle } : h,
         ))
         if (transcriptionId === item.id) setTranscriptionTitle(trimmedTitle)
         try {
           await api.renameTitle(item.id, trimmedTitle)
-        } catch {
+        } catch (err) {
           setHistory(useStore.getState().transcriptionHistory.map((h) =>
             h.id === item.id ? { ...h, title: oldTitle } : h,
           ))
           if (transcriptionId === item.id) setTranscriptionTitle(oldTitle)
           failed = true
+          setError(err instanceof Error ? err.message : t('transcription.renameFailed'))
         }
       }
 
       // Filename (the extension stays as it is).
       const newFilename = trimmedFile + ext
-      if (newFilename !== oldFilename) {
+      if (trimmedFile && newFilename !== oldFilename) {
         setHistory(useStore.getState().transcriptionHistory.map((h) =>
           h.id === item.id ? { ...h, original_filename: newFilename } : h,
         ))
@@ -93,7 +97,7 @@ function EditNameDialog({ item, onClose }: { item: TranscriptionListItem; onClos
         }
         try {
           await api.renameFile(item.file_id, trimmedFile)
-        } catch {
+        } catch (err) {
           setHistory(useStore.getState().transcriptionHistory.map((h) =>
             h.id === item.id ? { ...h, original_filename: oldFilename } : h,
           ))
@@ -101,6 +105,7 @@ function EditNameDialog({ item, onClose }: { item: TranscriptionListItem; onClos
             setFile({ ...file, original_filename: oldFilename })
           }
           failed = true
+          setError(err instanceof Error ? err.message : t('transcription.renameFailed'))
         }
       }
 
@@ -115,10 +120,10 @@ function EditNameDialog({ item, onClose }: { item: TranscriptionListItem; onClos
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={headingId}
         className="bg-gray-900 border border-gray-700 rounded-lg p-6 max-w-sm w-full space-y-4 mx-4"
       >
-        <h2 id={titleId} className="text-lg font-semibold text-white">{t('transcription.rename')}</h2>
+        <h2 id={headingId} className="text-lg font-semibold text-white">{t('transcription.rename')}</h2>
 
         <div>
           <label htmlFor={titleId} className="block text-xs text-gray-400 mb-1">{t('transcription.titleLabel')}</label>
@@ -149,6 +154,8 @@ function EditNameDialog({ item, onClose }: { item: TranscriptionListItem; onClos
           </div>
         </div>
 
+        {error && <p data-help="archive-edit-error" className="text-sm text-red-400">{error}</p>}
+
         <div className="flex gap-2 justify-end">
           <button
             type="button"
@@ -162,7 +169,7 @@ function EditNameDialog({ item, onClose }: { item: TranscriptionListItem; onClos
             type="button"
             data-help="archive-edit-save"
             onClick={save}
-            disabled={saving}
+            disabled={saving || filename.trim() === ''}
             className="text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded px-4 py-1.5"
           >
             {saving ? '…' : t('transcription.save')}
@@ -279,17 +286,18 @@ export function TranscriptionList() {
       clickTimerRef.current = null
     }
     if (!confirm(t('transcription.confirmDelete'))) return
-    // Deleting while the item is open drops its state and returns to the overview.
-    if (transcriptionId === item.id) {
-      reset()
-      setCurrentView('archive')
-    }
-    setHistory(history.filter((h) => h.id !== item.id))
+    // Deleting while the item is open drops its state and returns to the overview,
+    // but only after the server confirms — mirroring DetailActions.handleDelete.
+    const wasOpen = transcriptionId === item.id
     try {
       await api.deleteTranscription(item.id)
+      setHistory(history.filter((h) => h.id !== item.id))
+      if (wasOpen) {
+        reset()
+        setCurrentView('archive')
+      }
     } catch (err) {
       console.error('Delete failed:', err)
-      setHistory(history)
     }
   }, [history, transcriptionId, reset, setCurrentView, setHistory, t])
 
