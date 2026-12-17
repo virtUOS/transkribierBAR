@@ -505,6 +505,7 @@
     "showVideo": "Video anzeigen"
   },
   "nav": {
+    "home": "Startseite",
     "backToTranscriptions": "Transkriptionen",
     "newUpload": "Hochladen",
     "newRecording": "Aufnehmen",

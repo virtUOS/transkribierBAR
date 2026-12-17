@@ -43,6 +43,15 @@ export function Header() {
     setBurgerOpen(false)
   }
 
+  // The logo and its title are the "home" shortcut: back to the overview, guarded the
+  // same way the other navigation is (unsaved edits, a running upload, an unsent
+  // recording). It is an anchor (not a button) because the brand heading sits inside it.
+  const goHome = () => {
+    const state = useStore.getState()
+    if (!state.confirmLeave(leaveMessages(t))) return
+    state.setCurrentView('archive')
+  }
+
   const handleToggleLanguage = () => {
     toggleLanguage()
     setBurgerOpen(false)
@@ -104,13 +113,19 @@ export function Header() {
 
   return (
     <header className="relative flex items-center justify-between gap-2 px-6 py-3 bg-gray-900 border-b border-gray-700">
-      <div className="flex items-center gap-3 min-w-0">
-        <img src={`${import.meta.env.BASE_URL}logo-mark.svg`} alt={t('title')} className="h-9 w-auto shrink-0" />
+      <a
+        href={import.meta.env.BASE_URL}
+        data-help="nav-home"
+        onClick={(e) => { e.preventDefault(); goHome() }}
+        title={t('nav.home')}
+        className="flex items-center gap-3 min-w-0 rounded focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500"
+      >
+        <img src={`${import.meta.env.BASE_URL}logo-mark.svg`} alt="" aria-hidden="true" className="h-9 w-auto shrink-0" />
         <h1 className="text-lg font-semibold text-white truncate">
           {titleStem}
           {titleAccent && <span className="text-orange-400">{titleAccent}</span>}
         </h1>
-      </div>
+      </a>
 
       {/* Desktop: inline button row */}
       <div className="hidden md:flex items-center gap-4">

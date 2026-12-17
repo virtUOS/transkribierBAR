@@ -505,6 +505,7 @@
     "showVideo": "Show video"
   },
   "nav": {
+    "home": "Home",
     "backToTranscriptions": "Transcriptions",
     "newUpload": "Upload",
     "newRecording": "Record",
