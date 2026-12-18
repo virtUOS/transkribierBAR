@@ -6,8 +6,8 @@ After signing in you see the overview. Under **My Transcriptions** it lists all 
 
 ![The overview with two transcriptions; numbered markers highlight the parts of a row](shots/archive.png)
 
-1. The title with the filename below it, or only the filename if there is no title. The **Rename** button next to them (an unlabeled pencil icon, whose tooltip reads *Rename*) opens a dialog to change both at once (see "Renaming").
-2. The model, the status, the creation date, the retention date, and, if the transcription is archived, a shield icon. The status is green "Completed", yellow "Pending" or "Processing" (waiting or running), or red "Failed".
+1. The title with the filename below it, or only the filename if there is no title. The pencil icon next to it (**Rename**) opens a dialog for both names (see "Renaming").
+2. The model, the status, the creation date, the expiry date after **Expires:** and, if the transcription is archived, a shield icon. The status is green "Completed", yellow "Pending" or "Processing" (waiting or running), or red "Failed".
 
 Click a row to open the transcription. After transcribing, transkribierBAR creates the title automatically with the language model. If that fails, the row shows only the filename.
 
@@ -15,7 +15,7 @@ If you have no transcriptions yet, you see **New here?** with the link **Open th
 
 ## Renaming
 
-Click the **Rename** button next to a row. It opens a dialog that shows the title and the filename at once, so neither disappears while editing the other. Change either or both and save, or cancel. The file extension stays as it is.
+Click the pencil icon (**Rename**) in a row. A dialog shows the **Title** and the **Filename**. Change one or both and click **Save**; **Cancel** or Esc closes the dialog without saving. The file extension stays as it is. An empty title is not saved: the transcription keeps the title it had.
 
 ## Expiry and archiving
 
@@ -27,4 +27,4 @@ The period applies to the uploaded file: once it has passed, the file is deleted
 
 ## Deleting
 
-**Delete transcription** asks for confirmation and then deletes the transcription and its results at once, both in the overview and in the detail view. Deleting a transcription from the overview removes its row; deleting it in the detail view returns you to the overview. The uploaded file is deleted too, unless another transcription uses it. Deleting cannot be undone.
+**Delete transcription** is in the detail view and in the overview, there as the trash icon at the end of a row. It asks for confirmation and then deletes the transcription and its results at once. The uploaded file is deleted too, unless another transcription uses it. Deleting cannot be undone. After deleting in the detail view you return to the overview.
