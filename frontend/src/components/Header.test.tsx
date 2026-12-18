@@ -173,3 +173,29 @@ describe('Header Settings entry', () => {
     expect(screen.queryByRole('menuitem', { name: 'Settings' })).not.toBeInTheDocument()
   })
 })
+
+describe('Header home link navigates to the overview', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    useStore.getState().reset()
+  })
+
+  // The home control wraps the logo and its title, so it is a single link.
+  const home = () => screen.getByRole('link', { name: /transkribier/i })
+
+  it('returns to the archive when the home link is clicked from another view', () => {
+    useStore.setState({ currentView: 'detail' })
+    render(<Header />)
+    fireEvent.click(home())
+    expect(useStore.getState().currentView).toBe('archive')
+  })
+
+  it('asks before leaving a detail view with unsaved edits and stays when declined', () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    useStore.setState({ currentView: 'detail', unsavedEdits: true })
+    render(<Header />)
+    fireEvent.click(home())
+    expect(confirmSpy).toHaveBeenCalledTimes(1)
+    expect(useStore.getState().currentView).toBe('detail')
+  })
+})
