@@ -61,10 +61,6 @@ sure `auth.example.com` resolves to the Keycloak host.
 verification and password-reset emails. Share credentials with the app's
 SMTP settings or use a different sender.
 
-**Inside Uni Osnabrück:** use `Host=relay.rz.uni-osnabrueck.de`,
-`Port=25`, leave *Username* and *Password* blank, and disable *Enable
-StartTLS*. No RZ credentials are required for hosts inside the Uninetz.
-
 **Authentication → Required actions:** ensure `UPDATE_PASSWORD` and
 `VERIFY_EMAIL` are enabled.
 
