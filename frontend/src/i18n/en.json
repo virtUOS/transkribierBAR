@@ -111,12 +111,18 @@
       "asr_failed": "The speech recognition reported an error for this transcription."
     },
     "delete": "Delete transcription",
+    "rename": "Rename",
+    "titleLabel": "Title",
+    "fileNameLabel": "Filename",
+    "save": "Save",
+    "created": "Created",
     "history": "My Transcriptions",
     "doubleClickToRename": "Double-click to rename",
     "archive": "Archive",
     "archived": "Archived",
     "expiresOn": "Expires: {{date}}",
     "confirmDelete": "Are you sure you want to delete this transcription? This cannot be undone.",
+    "renameFailed": "Renaming failed.",
     "status": {
       "pending": "Pending",
       "processing": "Processing",
@@ -126,8 +132,6 @@
     "statusPending": "Waiting in queue — please wait...",
     "statusProcessing": "Transcribing audio — please wait, this may take a few minutes.",
     "statusUploading": "Uploading file — please wait...",
-    "editTitle": "Edit title",
-    "editFilename": "Edit filename",
     "summary": {
       "noLanguage": "auto",
       "speakersOff": "no speakers",
