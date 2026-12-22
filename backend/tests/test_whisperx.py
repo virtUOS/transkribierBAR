@@ -65,6 +65,20 @@ def test_form_data_min_only():
     assert data["diarize"] == "true"
 
 
+def test_form_data_model_prefix(monkeypatch):
+    """A gateway route like `whisperx/*` gets the prefixed name, the other fields stay as they are (#454)."""
+    monkeypatch.setattr(settings, "ASR_MODEL_PREFIX", "whisperx/")
+    data = WhisperXBackend._form_data(TranscriptionSettings(language="de", model="large-v3", max_speakers=2))
+    assert data["model"] == "whisperx/large-v3"
+    assert (data["language"], data["diarize"], data["max_speakers"]) == ("de", "true", "2")
+
+
+def test_form_data_prefix_without_model(monkeypatch):
+    """No model, no prefix: the server's default model still applies."""
+    monkeypatch.setattr(settings, "ASR_MODEL_PREFIX", "whisperx/")
+    assert "model" not in WhisperXBackend._form_data(TranscriptionSettings(model=""))
+
+
 def test_timeout_for():
     t = WhisperXBackend._timeout_for(TranscriptionSettings(job_timeout=3600.0))
     assert (t.read, t.write, t.connect, t.pool) == (3600.0, 3600.0, 30.0, 30.0)

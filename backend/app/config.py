@@ -11,6 +11,10 @@ class Settings:
     ASR_BACKEND: str = os.getenv("ASR_BACKEND", "murmurai")
     ASR_URL: str = os.getenv("ASR_URL", "http://localhost:8880")
     ASR_API_KEY: str = os.getenv("ASR_API_KEY", "")
+    # Put in front of the Whisper model name in the requests of the whisperx backend, for an OpenAI-compatible
+    # gateway that serves the server under a namespace (a LiteLLM wildcard route `whisperx/*` takes
+    # `whisperx/large-v3`). WHISPER_MODELS, presets, the UI and the metrics keep the plain names (#454).
+    ASR_MODEL_PREFIX: str = os.getenv("ASR_MODEL_PREFIX", "")
     ASR_MAX_CONCURRENT: int = int(os.getenv("ASR_MAX_CONCURRENT", "3"))
     # Poll-loop ceiling: a backend job stuck in "processing" is failed once it exceeds
     # max(ASR_JOB_TIMEOUT_MIN, audio_duration * ASR_JOB_TIMEOUT_FACTOR) seconds, so a

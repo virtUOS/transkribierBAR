@@ -98,7 +98,7 @@ class WhisperXBackend(ASRBackend):
         diarize = ts.min_speakers > 0 or ts.max_speakers > 0
         data: dict[str, str] = {}
         if ts.model:
-            data["model"] = ts.model
+            data["model"] = settings.ASR_MODEL_PREFIX + ts.model
         if ts.language and ts.language != "auto":
             data["language"] = ts.language
         if ts.initial_prompt:
