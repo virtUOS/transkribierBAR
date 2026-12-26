@@ -13,6 +13,8 @@ test('a summary analysis shows its chapters', async ({ page, audioFile }) => {
   await expect(page.getByText('The team agreed to add end-to-end tests.')).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('[data-help="chapter-card"]')).toHaveCount(2)
   await expect(page.locator('[data-help="chapter-card"]').first()).toContainText('Opening')
+  // The model answers in HH:MM:SS; the backend turns that into the milliseconds shown here.
+  await expect(page.locator('[data-help="chapter-card"]').last()).toContainText('00:00:05 — 00:00:10')
 })
 
 test('a translation adds a translated view', async ({ page, audioFile }) => {

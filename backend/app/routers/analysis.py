@@ -13,6 +13,7 @@ from app.metrics import deletions_total, inc, measure_llm_operation
 from app.models import AnalysisListItem, AnalysisRequest, UserInfo
 from app.router_helpers import ensure_transcription_owned, load_speaker_mappings
 from app.services.llm import get_llm_provider
+from app.services.llm.analysis_times import analysis_times_to_ms
 from app.services.llm.base import MalformedReply, OutputLimitExceeded, analysis_json_chat
 from app.services.llm.prompt import (
     build_analysis_system_prompt,
@@ -135,8 +136,8 @@ async def generate_analysis(
                     chapter_hints=chapter_hints,
                     agenda=agenda,
                 )
-                result_data = await _generate_with_chunking(
-                    provider, transcript, system_prompt, schema, analysis_language
+                result_data = analysis_times_to_ms(
+                    await _generate_with_chunking(provider, transcript, system_prompt, schema, analysis_language)
                 )
                 result_data["template"] = template_name
                 result_data["custom_prompt"] = custom_prompt
