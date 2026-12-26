@@ -43,8 +43,11 @@ SUMMARY_SCHEMA = {
                 "type": "object",
                 "properties": {
                     "title": {"type": "string"},
-                    "start_time": {"type": "integer", "description": "Start time in milliseconds"},
-                    "end_time": {"type": "integer", "description": "End time in milliseconds"},
+                    "start_time": {
+                        "type": "string",
+                        "description": "Start time as HH:MM:SS, copied from the transcript",
+                    },
+                    "end_time": {"type": "string", "description": "End time as HH:MM:SS, copied from the transcript"},
                     "summary": {"type": "string", "description": "Brief description of this chapter"},
                 },
                 "required": ["title", "start_time", "end_time", "summary"],
@@ -56,7 +59,7 @@ SUMMARY_SCHEMA = {
 
 SYSTEM_PROMPT = """You are a transcript summarizer. Given a timestamped transcript, produce:
 1. An overall summary (1-3 paragraphs)
-2. Chapters based on topic shifts, each with a title, start/end timestamps (in milliseconds), and a brief description
+2. Chapters based on topic shifts, each with a title, start/end times copied as HH:MM:SS, and a brief description
 
 Use speaker names when available.
 {language_instruction}Respond ONLY with valid JSON matching this schema:
@@ -88,7 +91,7 @@ def build_system_prompt(chapter_hints: list | None = None, language: str | None 
             "Use these to guide your chapter segmentation. "
             "Match each hint to the relevant portion of the transcript. "
             "If a hint does not match any content in the recording, still include it as a chapter "
-            "with start_time and end_time both set to 0, "
+            "with start_time and end_time both set to 00:00:00, "
             "and explain in the summary field that this topic was not covered in the recording.\n\n"
             + "\n".join(hint_lines)
         )
@@ -204,8 +207,8 @@ PROTOCOL_SCHEMA = {
                     "topic": {"type": "string"},
                     "speaker": {"type": "string"},
                     "timestamp": {
-                        "type": ["integer", "null"],
-                        "description": "Start time in milliseconds, null if not determinable",
+                        "type": ["string", "null"],
+                        "description": "Start time as HH:MM:SS, copied from the transcript, null if not determinable",
                     },
                     "content": {"type": "string"},
                 },
@@ -219,8 +222,8 @@ PROTOCOL_SCHEMA = {
                 "properties": {
                     "decision": {"type": "string"},
                     "timestamp": {
-                        "type": ["integer", "null"],
-                        "description": "Time in milliseconds, null if not determinable",
+                        "type": ["string", "null"],
+                        "description": "Time as HH:MM:SS, copied from the transcript, null if not determinable",
                     },
                 },
                 "required": ["decision", "timestamp"],
@@ -234,8 +237,8 @@ PROTOCOL_SCHEMA = {
                     "task": {"type": "string"},
                     "assignee": {"type": "string"},
                     "timestamp": {
-                        "type": ["integer", "null"],
-                        "description": "Time in milliseconds, null if not determinable",
+                        "type": ["string", "null"],
+                        "description": "Time as HH:MM:SS, copied from the transcript, null if not determinable",
                     },
                 },
                 "required": ["task", "assignee", "timestamp"],

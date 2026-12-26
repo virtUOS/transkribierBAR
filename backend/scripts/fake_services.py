@@ -141,20 +141,30 @@ def _chat_reply(system: str, user: str) -> str:
                     {
                         "topic": "Testing",
                         "speaker": "SPEAKER_01",
-                        "timestamp": 2400,
+                        "timestamp": "00:00:02",
                         "content": "The test suite was reviewed.",
                     }
                 ],
-                "decisions": [{"decision": "Add end-to-end tests.", "timestamp": 5200}],
-                "action_items": [{"task": "Write the tests", "assignee": "SPEAKER_00", "timestamp": 8000}],
+                "decisions": [{"decision": "Add end-to-end tests.", "timestamp": "00:00:05"}],
+                "action_items": [{"task": "Write the tests", "assignee": "SPEAKER_00", "timestamp": "00:00:08"}],
             }
         )
     return json.dumps(
         {
             "summary": "The team agreed to add end-to-end tests.",
             "chapters": [
-                {"title": "Opening", "start_time": 0, "end_time": 5200, "summary": "Welcome and agenda."},
-                {"title": "Decision", "start_time": 5200, "end_time": 10500, "summary": "Tests get written."},
+                {
+                    "title": "Opening",
+                    "start_time": "00:00:00",
+                    "end_time": "00:00:05",
+                    "summary": "Welcome and agenda.",
+                },
+                {
+                    "title": "Decision",
+                    "start_time": "00:00:05",
+                    "end_time": "00:00:10",
+                    "summary": "Tests get written.",
+                },
             ],
         }
     )

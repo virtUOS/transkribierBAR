@@ -16,6 +16,7 @@ from app.models import (
     SummaryResult,
     Utterance,
 )
+from app.services.llm.analysis_times import analysis_times_to_ms
 from app.services.llm.prompt import (
     PROTOCOL_CONSOLIDATION_PROMPT,
     PROTOCOL_SCHEMA,
@@ -428,6 +429,7 @@ def reject_schema_echo(data):
 
 
 def _parse_summary(data: dict) -> SummaryResult:
+    data = analysis_times_to_ms(data)
     return SummaryResult(
         summary=data.get("summary", ""),
         chapters=[SummaryChapter(**ch) for ch in data.get("chapters", [])],
@@ -435,6 +437,7 @@ def _parse_summary(data: dict) -> SummaryResult:
 
 
 def _parse_protocol(data: dict) -> ProtocolResult:
+    data = analysis_times_to_ms(data)
     return ProtocolResult(
         title=data.get("title", ""),
         participants=data.get("participants", []),
