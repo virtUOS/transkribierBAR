@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { useStore } from '../../store'
+import { useBeforeUnloadWarning } from '../../hooks/useBeforeUnloadWarning'
+import { leaveMessages } from '../../utils/leaveMessages'
 import i18n from '../../i18n'
 import { api, ApiError } from '../../api/client'
 import { SubtitleEditor } from './SubtitleEditor'
@@ -230,9 +232,46 @@ describe('SubtitleEditor — search', () => {
 })
 
 describe('SubtitleEditor — editing', () => {
+  // https://github.com/virtUOS/transkribierBAR/issues/445
+  it('asks before leaving with a focused text edit, without committing it', () => {
+    setup({ currentView: 'detail' })
+    fireEvent.click(row(0).getByTitle('Edit text'))
+    const textarea = row(0).getByRole('textbox')
+    fireEvent.change(textarea, { target: { value: 'Still typing' } })
+
+    confirmSpy.mockReturnValue(false)
+    expect(useStore.getState().confirmLeave(leaveMessages(i18n.t))).toBe(false)
+    expect(confirmSpy).toHaveBeenCalledWith('Your changes are not saved. Leave anyway?')
+    expect(textarea).toHaveFocus()
+    expect(textarea).toHaveValue('Still typing')
+    expect(utterances()[0].text).toBe('Hello world.')
+    expect(useStore.getState().unsavedEdits).toBe(false)
+  })
+
+  it('arms beforeunload only while the focused text differs and clears it on unmount', () => {
+    const { unmount } = setup({ currentView: 'detail' })
+    renderHook(useBeforeUnloadWarning)
+    const warns = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    fireEvent.click(row(0).getByTitle('Edit text'))
+    const textarea = row(0).getByRole('textbox')
+    expect(warns()).toBe(false)
+    fireEvent.change(textarea, { target: { value: 'Draft' } })
+    expect(warns()).toBe(true)
+    fireEvent.change(textarea, { target: { value: 'Hello world.' } })
+    expect(warns()).toBe(false)
+    fireEvent.change(textarea, { target: { value: 'Another draft' } })
+    expect(warns()).toBe(true)
+    unmount()
+    expect(warns()).toBe(false)
+  })
+
   it('edits text, marks the transcript dirty and saves all utterances', async () => {
     vi.mocked(api.saveTranscription).mockResolvedValue({ status: 'ok', edited: true })
-    setup()
+    setup({ currentView: 'detail' })
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
 
     fireEvent.click(row(1).getByTitle('Edit text'))
@@ -243,8 +282,10 @@ describe('SubtitleEditor — editing', () => {
 
     expect(utterances()[1].text).toBe('How are you doing?')
     expect(useStore.getState().unsavedEdits).toBe(true)
+    expect(useStore.getState().leaveReason()).toBe('unsavedEdits')
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(useStore.getState().unsavedEdits).toBe(false))
+    expect(useStore.getState().leaveReason()).toBeNull()
     expect(api.saveTranscription).toHaveBeenCalledWith('t1', utterances())
     expect(api.getRefinement).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()

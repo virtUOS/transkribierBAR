@@ -42,6 +42,8 @@ interface AppState {
   setActiveTab: (tab: string) => void
   unsavedEdits: boolean
   setUnsavedEdits: (dirty: boolean) => void
+  pendingTextEdit: boolean
+  setPendingTextEdit: (pending: boolean) => void
   refinedUtterances: Utterance[] | null
   refinementMetadata: RefinementMetadata | null
   activeView: 'original' | 'refined' | 'translated'
@@ -102,6 +104,7 @@ const clearedTranscriptionState = {
   seekTo: null,
   activeTab: 'subtitles' as const,
   unsavedEdits: false,
+  pendingTextEdit: false,
   refinedUtterances: null,
   refinementMetadata: null,
   refinementStale: false,
@@ -228,7 +231,7 @@ export const useStore = create<AppState>((set, get) => {
     if (state.recordingActive) return 'recording'
     // A recording whose upload is done (or whose submit failed) but that is not yet in the overview.
     if (state.currentView === 'record' && state.file !== null && state.transcriptionId === null) return 'recording'
-    if (state.unsavedEdits && state.currentView === 'detail') return 'unsavedEdits'
+    if (state.currentView === 'detail' && (state.unsavedEdits || state.pendingTextEdit)) return 'unsavedEdits'
     return null
   },
   confirmLeave: (messages) => {
@@ -268,6 +271,8 @@ export const useStore = create<AppState>((set, get) => {
   setActiveTab: (tab) => set({ activeTab: tab }),
   unsavedEdits: false,
   setUnsavedEdits: (dirty) => set({ unsavedEdits: dirty }),
+  pendingTextEdit: false,
+  setPendingTextEdit: (pending) => set({ pendingTextEdit: pending }),
   refinedUtterances: null,
   refinementMetadata: null,
   activeView: 'original' as const,
