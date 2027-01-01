@@ -110,6 +110,16 @@ export const SubtitleRow = forwardRef<HTMLTableRowElement, Props>(function Subti
     }
   }
 
+  // Only one cell is edited at a time. Guard navigation until blur commits
+  // the draft, without updating the transcript on every keystroke.
+  const pendingTextEdit = editingField === 'text' && !readOnly && inlineText !== utterance.text
+  useEffect(() => {
+    if (!pendingTextEdit) return
+    const { setPendingTextEdit } = useStore.getState()
+    setPendingTextEdit(true)
+    return () => setPendingTextEdit(false)
+  }, [pendingTextEdit])
+
   // Auto-focus and auto-size textarea when entering text edit mode
   useEffect(() => {
     if (editingField === 'text' && textareaRef.current) {
